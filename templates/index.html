@@ -1,0 +1,3196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transcriber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap" rel="stylesheet">
+  <style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ── Design tokens ───────────────────────────────────────── */
+  :root {
+    --bg:         #121212;
+    --surface:    #181818;
+    --surface-2:  #242424;
+    --surface-3:  #2a2a2a;
+    --border:     rgba(255,255,255,0.08);
+    --border-2:   rgba(255,255,255,0.14);
+    --text:       #ffffff;
+    --text-muted: #b3b3b3;
+    --text-dim:   rgba(255,255,255,0.35);
+    --accent:     #1ed760;
+    --accent-dim: rgba(30,215,96,0.15);
+    --accent-text:#000000;
+    --danger:     #f15e6c;
+    --hover:      rgba(255,255,255,0.06);
+    --hover-2:    rgba(255,255,255,0.1);
+    --shadow:     0 8px 24px rgba(0,0,0,0.5);
+    --shadow-sm:  0 2px 8px rgba(0,0,0,0.4);
+    --radius:     8px;
+    --radius-lg:  12px;
+    --font:       'DM Sans', sans-serif;
+  }
+
+  html, body {
+    height: 100%; background: var(--bg); color: var(--text);
+    font-family: var(--font); -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Layout shells ───────────────────────────────────────── */
+  .app-shell {
+    display: flex; height: 100vh; overflow: hidden;
+  }
+
+  /* ── Main area ───────────────────────────────────────────── */
+  .main-area {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column;
+  }
+  .main-area::-webkit-scrollbar { width: 6px; }
+  .main-area::-webkit-scrollbar-track { background: transparent; }
+  .main-area::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 3px; }
+
+  /* ── Views ───────────────────────────────────────────────── */
+  .view { display: none; }
+  .view.active { display: flex; flex-direction: column; flex: 1; }
+
+  /* ══════════════════════════════════════════════════════════ */
+  /* HOME VIEW                                                 */
+  /* ══════════════════════════════════════════════════════════ */
+  #home-view {
+    padding: 0;
+    gap: 0;
+    position: relative;
+  }
+
+  .home-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 28px 40px 20px;
+  }
+
+  .home-brand {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .home-brand svg { color: var(--accent); }
+  .home-brand-name {
+    font-size: 18px; font-weight: 700; letter-spacing: -0.3px; color: var(--text);
+  }
+
+  .btn-settings {
+    width: 36px; height: 36px; border-radius: var(--radius);
+    background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--text-muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+  }
+  .btn-settings:hover { background: var(--hover-2); color: var(--text); border-color: var(--border-2); }
+
+  .home-content {
+    padding: 0 40px 80px;
+  }
+
+  .home-version {
+    position: absolute; bottom: 14px; left: 18px;
+    font-size: 11px; color: var(--text-dim);
+    pointer-events: none; user-select: none; letter-spacing: 0.2px;
+  }
+
+  #projects-section { padding-top: 24px; }
+  #avatars-section  { padding-top: 0; }
+
+  .home-actions {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 40px;
+  }
+
+  .btn-create {
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 24px; height: 44px;
+    background: var(--accent); color: var(--accent-text);
+    border: none; border-radius: var(--radius-lg);
+    font-size: 14px; font-weight: 700; font-family: var(--font);
+    cursor: pointer; transition: filter 0.15s; white-space: nowrap;
+    letter-spacing: -0.1px;
+  }
+  .btn-create:hover { filter: brightness(1.1); }
+
+  .btn-import {
+    display: flex; align-items: center; gap: 7px;
+    padding: 0 20px; height: 44px;
+    background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border-2); border-radius: var(--radius-lg);
+    font-size: 14px; font-weight: 500; font-family: var(--font);
+    cursor: pointer; transition: background 0.12s, border-color 0.12s;
+    white-space: nowrap;
+  }
+  .btn-import:hover { background: var(--surface-3); border-color: rgba(255,255,255,0.22); }
+
+  .home-section-title {
+    font-size: 13px; font-weight: 600; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    margin-bottom: 20px;
+  }
+
+  .projects-empty {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; padding: 80px 24px;
+    color: var(--text-dim); gap: 16px;
+    border: 1.5px dashed var(--border-2); border-radius: var(--radius-lg);
+  }
+  .projects-empty p { font-size: 14px; color: var(--text-muted); }
+
+  .projects-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+  }
+
+  /* ── Project card ────────────────────────────────────────── */
+  .project-card {
+    background: var(--surface); border-radius: var(--radius-lg);
+    border: 1px solid var(--border); overflow: hidden;
+    cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
+    position: relative;
+  }
+  .project-card:hover {
+    border-color: var(--border-2);
+    box-shadow: var(--shadow);
+    transform: translateY(-2px);
+  }
+
+  .card-thumb {
+    aspect-ratio: 16/9; background: var(--surface-2);
+    display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  .card-thumb svg { color: var(--text-dim); }
+  .card-thumb-has-content { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); }
+
+  .card-play-overlay {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.5); opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .project-card:hover .card-play-overlay { opacity: 1; }
+  .play-circle {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: var(--accent); display: flex; align-items: center; justify-content: center;
+  }
+  .play-circle svg { color: var(--accent-text); }
+
+  .card-body { padding: 14px 16px 12px; }
+
+  .card-name {
+    font-size: 14px; font-weight: 600; color: var(--text);
+    margin-bottom: 5px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+    outline: none; border-radius: 3px; padding: 1px 3px; margin: -1px -3px 4px;
+  }
+  .card-name:focus {
+    background: var(--surface-2); box-shadow: 0 0 0 2px var(--accent);
+    white-space: normal; overflow: visible;
+  }
+
+  .card-meta {
+    display: flex; flex-direction: column; gap: 4px;
+    font-size: 11px; color: var(--text-dim);
+  }
+  .card-meta-top {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .card-badges {
+    display: flex; flex-wrap: wrap; gap: 3px; margin-top: 1px;
+  }
+  .card-badge {
+    padding: 1px 6px; border-radius: 20px; background: var(--accent-dim);
+    color: var(--accent); font-size: 9px; font-weight: 700; letter-spacing: 0.04em;
+  }
+
+  .card-actions {
+    display: flex; align-items: center; gap: 4px;
+    padding: 0 8px 10px; justify-content: flex-end;
+  }
+  .card-action-btn {
+    width: 30px; height: 30px; border-radius: 6px; border: none;
+    background: none; color: var(--text-dim); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.12s, color 0.12s;
+  }
+  .card-action-btn:hover { background: var(--hover-2); color: var(--text); }
+  .card-action-btn.danger:hover { background: rgba(241,94,108,0.12); color: var(--danger); }
+
+  /* ── View topbar (sticky header for upload/processing) ──── */
+  .view-topbar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 24px; background: var(--bg);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .view-scrollable {
+    flex: 1; overflow-y: auto;
+    display: flex; align-items: center; justify-content: center;
+    padding: 32px 24px;
+  }
+
+  /* ══════════════════════════════════════════════════════════ */
+  /* SETTINGS VIEW                                             */
+  /* ══════════════════════════════════════════════════════════ */
+  #settings-view {
+    flex-direction: column;
+  }
+
+  .settings-inner {
+    width: 100%; max-width: 520px;
+  }
+
+  .settings-section {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 20px 24px;
+    margin-bottom: 16px;
+  }
+
+  .settings-section-title {
+    font-size: 13px; font-weight: 700; color: var(--text);
+    margin-bottom: 4px;
+  }
+  .settings-section-desc {
+    font-size: 12px; color: var(--text-dim); margin-bottom: 16px;
+  }
+
+  .settings-row {
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .settings-input {
+    flex: 1; padding: 9px 12px;
+    border: 1px solid var(--border-2); border-radius: var(--radius);
+    font-size: 13px; font-family: monospace; letter-spacing: 0.02em;
+    color: var(--text); background: var(--surface-2); outline: none;
+    transition: border-color 0.15s;
+  }
+  .settings-input:focus { border-color: var(--accent); }
+  .settings-input::placeholder { color: var(--text-dim); font-family: var(--font); letter-spacing: 0; }
+
+  .settings-input-plain {
+    flex: 1; padding: 9px 12px;
+    border: 1px solid var(--border-2); border-radius: var(--radius);
+    font-size: 13px; font-family: var(--font);
+    color: var(--text); background: var(--surface-2); outline: none;
+    transition: border-color 0.15s;
+  }
+  .settings-input-plain:focus { border-color: var(--accent); }
+  .settings-input-plain::placeholder { color: var(--text-dim); }
+
+  .btn-settings-save {
+    padding: 0 16px; height: 36px;
+    background: var(--accent); color: var(--accent-text);
+    border: none; border-radius: var(--radius);
+    font-size: 13px; font-weight: 700; font-family: var(--font);
+    cursor: pointer; transition: filter 0.15s; white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .btn-settings-save:hover { filter: brightness(1.1); }
+
+  .btn-key-vis {
+    width: 36px; height: 36px; border-radius: var(--radius);
+    background: var(--surface-3); border: 1px solid var(--border);
+    color: var(--text-dim); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: color 0.12s; flex-shrink: 0;
+  }
+  .btn-key-vis:hover { color: var(--text); }
+
+  .btn-danger {
+    display: flex; align-items: center; gap: 7px;
+    padding: 0 18px; height: 38px;
+    background: rgba(241,94,108,0.1); color: var(--danger);
+    border: 1px solid rgba(241,94,108,0.3); border-radius: var(--radius);
+    font-size: 13px; font-weight: 600; font-family: var(--font);
+    cursor: pointer; transition: background 0.15s, border-color 0.15s;
+    white-space: nowrap;
+  }
+  .btn-danger:hover { background: rgba(241,94,108,0.18); border-color: rgba(241,94,108,0.5); }
+
+  /* ══════════════════════════════════════════════════════════ */
+  /* UPLOAD VIEW                                               */
+  /* ══════════════════════════════════════════════════════════ */
+  #upload-view { flex-direction: column; }
+
+  .upload-inner {
+    width: 100%; max-width: 560px;
+  }
+
+  .back-link {
+    display: flex; align-items: center; gap: 5px;
+    background: none; border: none; font-family: var(--font);
+    font-size: 13px; color: var(--text-muted); cursor: pointer;
+    padding: 0; transition: color 0.12s; flex-shrink: 0;
+  }
+  .back-link:hover { color: var(--text); }
+  .view-title {
+    font-size: 18px; font-weight: 700; color: var(--text);
+    flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 1.5px dashed var(--border-2); border-radius: var(--radius-lg);
+    padding: 48px 24px; text-align: center; cursor: pointer;
+    transition: border-color 0.15s, background 0.15s; user-select: none;
+    background: var(--surface); margin-bottom: 24px;
+  }
+  .upload-zone:hover,
+  .upload-zone.drag-over { border-color: var(--accent); background: var(--accent-dim); }
+  .upload-icon-wrap { color: var(--text-dim); margin: 0 auto 14px; display: block; }
+  .upload-zone .lbl  { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
+  .upload-zone .sublbl { font-size: 13px; color: var(--text-muted); }
+
+  /* Form rows */
+  .form-section { margin-bottom: 20px; }
+  .form-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .form-row label { font-size: 13px; font-weight: 600; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; min-width: 60px; }
+
+  select {
+    flex: 1; padding: 9px 32px 9px 12px; border: 1px solid var(--border-2);
+    border-radius: var(--radius); font-size: 14px; font-family: var(--font);
+    color: var(--text); background-color: var(--surface-2);
+    background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23b3b3b3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+    appearance: none; outline: none; cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  select:focus { border-color: var(--accent); }
+
+  .model-desc { font-size: 12px; color: var(--text-dim); margin-top: 4px; min-height: 15px; }
+
+  .vocab-toggle {
+    display: flex; align-items: center; gap: 7px;
+    background: none; border: none; padding: 6px 0; margin-top: 4px;
+    font-size: 13px; font-weight: 500; font-family: var(--font);
+    color: var(--text-muted); cursor: pointer; transition: color 0.12s;
+  }
+  .vocab-toggle:hover { color: var(--text); }
+  .vocab-chevron { transition: transform 0.18s ease; }
+  .vocab-toggle.open .vocab-chevron { transform: rotate(90deg); }
+  .vocab-body { overflow: hidden; max-height: 0; transition: max-height 0.22s ease, opacity 0.18s ease; opacity: 0; margin-top: 2px; }
+  .vocab-body.open { max-height: 200px; opacity: 1; }
+  .vocab-hint { font-size: 12px; color: var(--text-dim); margin-bottom: 8px; }
+  textarea.vocab-input {
+    width: 100%; min-height: 80px; padding: 10px 12px;
+    border: 1px solid var(--border-2); border-radius: var(--radius);
+    font-size: 13px; font-family: var(--font); color: var(--text);
+    background: var(--surface-2); resize: vertical; outline: none;
+    line-height: 1.5; transition: border-color 0.15s;
+  }
+  textarea.vocab-input:focus { border-color: var(--accent); }
+  textarea.vocab-input::placeholder { color: var(--text-dim); }
+
+  .btn-primary {
+    width: 100%; padding: 13px; margin-top: 8px;
+    background: var(--accent); color: var(--accent-text);
+    border: none; border-radius: var(--radius-lg); font-size: 15px;
+    font-weight: 700; font-family: var(--font); cursor: pointer;
+    transition: filter 0.15s, opacity 0.15s; letter-spacing: -0.1px;
+  }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
+  .btn-primary:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* ══════════════════════════════════════════════════════════ */
+  /* PROCESSING VIEW                                           */
+  /* ══════════════════════════════════════════════════════════ */
+  #processing-view { flex-direction: column; }
+
+  .processing-inner { max-width: 400px; width: 100%; text-align: center; }
+
+  .proc-pct {
+    font-size: 80px; font-weight: 700; letter-spacing: -5px; line-height: 1;
+    color: var(--text); margin-bottom: 24px; font-variant-numeric: tabular-nums;
+  }
+  .proc-track {
+    height: 4px; background: var(--surface-2); border-radius: 2px;
+    overflow: hidden; margin-bottom: 14px;
+  }
+  .proc-fill {
+    height: 100%; background: var(--accent); border-radius: 2px;
+    transition: width 0.9s ease; width: 0%;
+  }
+  .proc-sublabel { font-size: 13px; color: var(--text-muted); margin-bottom: 28px; }
+  .status-row {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-size: 13px; color: var(--text-dim);
+  }
+  .dots { display: inline-flex; gap: 3px; align-items: center; }
+  .dots span {
+    width: 4px; height: 4px; border-radius: 50%;
+    background: var(--text-dim); animation: blink 1.3s ease-in-out infinite;
+  }
+  .dots span:nth-child(2) { animation-delay: 0.18s; }
+  .dots span:nth-child(3) { animation-delay: 0.36s; }
+  @keyframes blink {
+    0%, 80%, 100% { opacity: 0.25; transform: scale(0.75); }
+    40%           { opacity: 1;    transform: scale(1); }
+  }
+
+  /* ══════════════════════════════════════════════════════════ */
+  /* ERROR VIEW                                                */
+  /* ══════════════════════════════════════════════════════════ */
+  #error-view {
+    align-items: center; justify-content: center; padding: 40px 24px;
+  }
+  .error-inner { max-width: 480px; width: 100%; }
+  .error-box {
+    border: 1px solid rgba(241,94,108,0.35); background: rgba(241,94,108,0.07);
+    border-radius: var(--radius-lg); padding: 18px 22px;
+    font-size: 14px; line-height: 1.6; color: var(--danger); margin-bottom: 16px;
+  }
+  .btn-ghost {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: none; border: 1px solid var(--border-2); border-radius: var(--radius);
+    padding: 9px 18px; font-size: 13px; font-weight: 500; font-family: var(--font);
+    color: var(--text-muted); cursor: pointer; transition: background 0.12s, color 0.12s;
+  }
+  .btn-ghost:hover { background: var(--hover); color: var(--text); }
+
+  /* ══════════════════════════════════════════════════════════ */
+  /* EDITOR VIEW                                               */
+  /* ══════════════════════════════════════════════════════════ */
+  #editor-view {
+    flex-direction: column; height: 100vh; overflow: hidden;
+  }
+
+  /* Editor header */
+  .editor-header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 0 16px; height: 52px; flex-shrink: 0;
+    border-bottom: 1px solid var(--border); background: var(--surface);
+  }
+
+  .editor-back {
+    display: flex; align-items: center; gap: 5px;
+    background: none; border: none; font-family: var(--font);
+    font-size: 13px; color: var(--text-muted); cursor: pointer;
+    padding: 6px 10px 6px 6px; border-radius: var(--radius);
+    transition: background 0.12s, color 0.12s; flex-shrink: 0;
+  }
+  .editor-back:hover { background: var(--hover); color: var(--text); }
+
+  .editor-project-name {
+    flex: 1; font-size: 14px; font-weight: 600; color: var(--text);
+    outline: none; border-radius: var(--radius); padding: 4px 8px; margin: 0 -8px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: background 0.1s; cursor: text;
+  }
+  .editor-project-name:hover { background: var(--hover); }
+  .editor-project-name:focus {
+    background: var(--surface-2); box-shadow: 0 0 0 2px var(--accent);
+    white-space: normal; overflow: visible; text-overflow: clip;
+  }
+
+  /* Language tabs */
+  .lang-tabs {
+    display: flex; gap: 2px;
+    background: var(--surface-2); border-radius: 7px; padding: 3px;
+    flex-shrink: 0;
+  }
+  .lang-tab {
+    padding: 5px 18px; border: none; background: none; border-radius: 5px;
+    font-size: 12px; font-weight: 700; font-family: var(--font); letter-spacing: 0.04em;
+    color: var(--text-muted); cursor: pointer; transition: background 0.12s, color 0.12s;
+  }
+  .lang-tab.active { background: var(--surface-3); color: var(--text); }
+  .lang-tab:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* Header right actions */
+  .editor-header-right {
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: var(--radius);
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text-muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+  }
+  .icon-btn:hover { background: var(--hover-2); color: var(--text); border-color: var(--border-2); }
+
+  /* Editor body */
+  .editor-body {
+    display: grid; grid-template-columns: 320px 1fr;
+    flex: 1; overflow: hidden;
+  }
+
+  /* Subtitle list */
+  .subs-panel {
+    border-right: 1px solid var(--border); overflow-y: auto; background: var(--bg);
+  }
+  .subs-panel::-webkit-scrollbar { width: 4px; }
+  .subs-panel::-webkit-scrollbar-track { background: transparent; }
+  .subs-panel::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 2px; }
+
+  .subs-empty {
+    display: flex; align-items: center; justify-content: center;
+    height: 100%; font-size: 13px; color: var(--text-dim);
+  }
+
+  .sub-item {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    cursor: pointer; transition: background 0.1s;
+  }
+  .sub-item:hover   { background: var(--hover); }
+  .sub-item.playing { background: rgba(30,215,96,0.08); }
+  .sub-item.active  { background: var(--hover); }
+
+  .sub-meta { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+  .sub-num  { font-size: 11px; font-weight: 700; color: var(--text-dim); min-width: 18px; font-variant-numeric: tabular-nums; }
+  .sub-ts   { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; flex: 1; }
+  .sub-dot  { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: 0; transition: opacity 0.15s; flex-shrink: 0; }
+  .sub-item.playing .sub-dot { opacity: 1; }
+
+  .sub-text {
+    font-size: 13px; line-height: 1.5; color: var(--text);
+    outline: none; border-radius: 4px; padding: 3px 5px; margin: -3px -5px;
+    white-space: pre-wrap; word-break: break-word; transition: background 0.1s, box-shadow 0.1s;
+  }
+  .sub-text:focus { background: var(--hover); box-shadow: 0 0 0 2px var(--border-2); }
+
+  /* Video panel */
+  .video-panel {
+    background: #000; position: relative;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .video-panel video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .sub-overlay {
+    position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.82); color: #fff; padding: 5px 18px;
+    border-radius: 4px; font-size: 15px; line-height: 1.4; text-align: center;
+    pointer-events: none; max-width: 86%; white-space: pre-wrap;
+    display: none; text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+  }
+  .sub-overlay.on { display: block; }
+  .no-video-msg {
+    position: absolute; color: rgba(255,255,255,0.25);
+    font-size: 13px; text-align: center; pointer-events: none; padding: 16px;
+  }
+
+  /* ── Editor toolbar ──────────────────────────────────────── */
+  .editor-toolbar {
+    height: 60px; flex-shrink: 0;
+    display: flex; align-items: center; gap: 0;
+    border-top: 1px solid var(--border); background: var(--surface);
+    padding: 0 16px;
+  }
+
+  .toolbar-left {
+    display: flex; align-items: center; gap: 8px; margin-right: auto;
+  }
+
+  .toolbar-sep {
+    width: 1px; height: 28px; background: var(--border); margin: 0 16px; flex-shrink: 0;
+  }
+
+  /* Workflow steps */
+  .workflow-steps {
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .step-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 14px 0 10px; height: 38px;
+    background: var(--surface-2); border: 1px solid var(--border-2);
+    border-radius: 24px; transition: border-color 0.15s;
+  }
+  .step-pill.active-step { border-color: var(--accent); }
+
+  .step-badge {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--surface-3); color: var(--text-muted);
+    font-size: 10px; font-weight: 800; display: flex; align-items: center;
+    justify-content: center; flex-shrink: 0; letter-spacing: 0;
+  }
+  .step-pill.active-step .step-badge { background: var(--accent); color: var(--accent-text); }
+  .step-pill.done-step   .step-badge { background: var(--accent); color: var(--accent-text); }
+
+  .step-label {
+    font-size: 12px; font-weight: 600; color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .step-pill.active-step .step-label,
+  .step-pill.done-step   .step-label { color: var(--text); }
+
+  .step-action {
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .step-btn {
+    display: flex; align-items: center; gap: 5px;
+    padding: 0 12px; height: 28px;
+    background: var(--accent); color: var(--accent-text);
+    border: none; border-radius: 20px; font-size: 12px; font-weight: 700;
+    font-family: var(--font); cursor: pointer; transition: filter 0.15s, opacity 0.15s;
+    white-space: nowrap;
+  }
+  .step-btn:hover:not(:disabled) { filter: brightness(1.1); }
+  .step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .step-btn.ghost {
+    background: var(--surface-3); color: var(--text-muted);
+    border: 1px solid var(--border-2);
+  }
+  .step-btn.ghost:hover:not(:disabled) { background: var(--hover-2); color: var(--text); filter: none; }
+
+  .step-spinner { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); }
+  .step-timer   { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+  .voice-select-mini {
+    padding: 0 28px 0 8px; height: 28px;
+    background: var(--surface-3);
+    background-image: url("data:image/svg+xml,%3Csvg width='8' height='5' viewBox='0 0 8 5' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l3 3 3-3' stroke='%23b3b3b3' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 8px center;
+    border: 1px solid var(--border-2); border-radius: 20px;
+    font-size: 12px; font-weight: 500; font-family: var(--font);
+    color: var(--text); appearance: none; outline: none; cursor: pointer;
+    min-width: 100px;
+  }
+  .voice-select-mini:focus { border-color: var(--accent); }
+
+  .step-dl-btn {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--surface-3); border: 1px solid var(--border-2);
+    color: var(--text-muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.12s, color 0.12s;
+  }
+  .step-dl-btn:hover { background: var(--hover-2); color: var(--text); }
+
+  .step-arrow {
+    color: var(--text-dim); flex-shrink: 0;
+  }
+
+  /* ── Export buttons ──────────────────────────────────────── */
+  .btn-export {
+    padding: 0 16px; height: 34px;
+    background: var(--accent); color: var(--accent-text);
+    border: none; border-radius: var(--radius);
+    font-size: 13px; font-weight: 700; font-family: var(--font);
+    cursor: pointer; transition: filter 0.15s; white-space: nowrap;
+  }
+  .btn-export:hover { filter: brightness(1.1); }
+  .btn-export:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-tyt {
+    padding: 0 14px; height: 34px;
+    background: var(--surface-2); color: var(--text-muted);
+    border: 1px solid var(--border-2); border-radius: var(--radius);
+    font-size: 13px; font-weight: 600; font-family: var(--font);
+    cursor: pointer; transition: background 0.12s, color 0.12s; white-space: nowrap;
+  }
+  .btn-tyt:hover { background: var(--hover-2); color: var(--text); }
+
+  /* Audio controls wrapper should stay inline with siblings */
+  #audio-controls { display: flex; align-items: center; }
+
+  /* ── Voice-clone badge (toolbar) ────────────────────────── */
+  .vc-badge {
+    display: flex; align-items: center; gap: 5px;
+    padding: 0 10px; height: 28px; border-radius: 20px;
+    background: var(--accent-dim); border: 1px solid var(--accent);
+    color: var(--accent); font-size: 12px; font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* ── Toggle switch (settings) ───────────────────────────── */
+  .toggle-row {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .toggle-switch {
+    position: relative; width: 44px; height: 24px; flex-shrink: 0; cursor: pointer;
+  }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .toggle-slider {
+    position: absolute; inset: 0;
+    background: var(--surface-3); border-radius: 24px;
+    border: 1px solid var(--border-2); transition: background 0.2s, border-color 0.2s;
+  }
+  .toggle-slider::before {
+    content: ""; position: absolute;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--text-dim); bottom: 2px; left: 2px;
+    transition: transform 0.2s, background 0.2s;
+  }
+  .toggle-switch input:checked + .toggle-slider {
+    background: var(--accent-dim); border-color: var(--accent);
+  }
+  .toggle-switch input:checked + .toggle-slider::before {
+    transform: translateX(20px); background: var(--accent);
+  }
+  .toggle-switch input:disabled + .toggle-slider { opacity: 0.4; cursor: not-allowed; }
+  .toggle-label {
+    font-size: 13px; font-weight: 500; color: var(--text-muted);
+    transition: color 0.15s;
+  }
+  .toggle-row.on .toggle-label { color: var(--text); }
+  .settings-hint {
+    font-size: 12px; color: var(--danger); margin-top: 10px; line-height: 1.5;
+  }
+  .settings-hint code {
+    font-family: monospace; background: var(--surface-3);
+    padding: 1px 5px; border-radius: 4px;
+  }
+
+  /* ── Utility ─────────────────────────────────────────────── */
+  .hidden { display: none !important; }
+
+  /* ── Home navigation tabs ──────────────────────────────── */
+  .home-nav { display:flex; gap:2px; padding:20px 40px 0; border-bottom:1px solid var(--border); margin-bottom:0; }
+  .home-nav-btn {
+    padding:8px 18px; border:none; background:transparent; cursor:pointer;
+    font-size:13px; font-weight:500; color:var(--text-dim);
+    border-bottom:2px solid transparent; margin-bottom:-1px;
+    transition:color 0.15s, border-color 0.15s; font-family:var(--font);
+  }
+  .home-nav-btn.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .home-nav-btn:hover:not(.active) { color:var(--text); }
+
+  /* ── Avatar cards ──────────────────────────────────────── */
+  .avatar-grid { display:flex; flex-wrap:wrap; gap:14px; padding:24px 0; }
+  .avatar-card {
+    background:var(--surface-2); border:1px solid var(--border); border-radius:12px;
+    padding:16px; width:180px; display:flex; flex-direction:column; align-items:center;
+    gap:10px; cursor:default; position:relative;
+  }
+  .avatar-photo-wrap {
+    width:64px; height:64px; border-radius:50%; overflow:hidden;
+    background:var(--surface-3); display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .avatar-photo-wrap img { width:100%; height:100%; object-fit:cover; }
+  .avatar-photo-placeholder { font-size:26px; }
+  .avatar-name { font-size:13px; font-weight:600; color:var(--text); text-align:center; }
+  .avatar-status-badge {
+    font-size:10px; font-weight:700; padding:2px 8px; border-radius:20px; letter-spacing:0.04em;
+  }
+  .avatar-status-badge.ready { background:rgba(34,197,94,.15); color:#22c55e; }
+  .avatar-status-badge.training { background:rgba(245,158,11,.15); color:#f59e0b; }
+  .avatar-status-badge.error { background:rgba(239,68,68,.15); color:#ef4444; }
+  .avatar-status-badge.pending { background:var(--surface-3); color:var(--text-dim); }
+  .avatar-del-btn {
+    position:absolute; top:8px; right:8px; background:none; border:none; cursor:pointer;
+    color:var(--text-dim); font-size:16px; line-height:1; padding:2px 5px; border-radius:4px;
+  }
+  .avatar-del-btn:hover { color:#ef4444; background:rgba(239,68,68,.1); }
+  .avatar-train-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:center; }
+
+  /* Avatar create card */
+  .avatar-create-card {
+    background:var(--surface-2); border:1px dashed var(--border); border-radius:12px;
+    padding:16px; width:180px; display:flex; flex-direction:column; align-items:center;
+    gap:8px; cursor:pointer; transition:border-color 0.15s;
+  }
+  .avatar-create-card:hover { border-color:var(--accent); }
+  .avatar-create-icon { font-size:28px; color:var(--text-dim); }
+  .avatar-create-card span { font-size:12px; color:var(--text-dim); }
+
+  /* Avatar create form (inline) */
+  .avatar-form-card {
+    background:var(--surface-2); border:1px solid var(--accent); border-radius:12px;
+    padding:18px; width:240px; display:flex; flex-direction:column; gap:10px;
+  }
+  .avatar-form-card label { font-size:11px; color:var(--text-dim); font-weight:600; }
+  .avatar-form-card input[type=text] {
+    background:var(--surface-3); border:1px solid var(--border); border-radius:6px;
+    padding:7px 10px; font-size:13px; color:var(--text); width:100%; box-sizing:border-box;
+  }
+  .avatar-form-card input[type=text]:focus { border-color:var(--accent); outline:none; }
+  .avatar-file-btn {
+    background:var(--surface-3); border:1px solid var(--border); border-radius:6px;
+    padding:7px 10px; font-size:12px; color:var(--text-dim); cursor:pointer; text-align:center;
+    width:100%; box-sizing:border-box; transition:border-color 0.15s; display:block;
+  }
+  .avatar-file-btn:hover { border-color:var(--accent); color:var(--text); }
+  .avatar-form-actions { display:flex; gap:6px; justify-content:flex-end; margin-top:4px; }
+
+  /* Avatar selector in synth step */
+  .avatar-select-wrap { display:flex; align-items:center; gap:6px; }
+  #avatar-select { max-width:130px; }
+
+  /* Avatar edit card (inline, replaces the card) */
+  .avatar-edit-card {
+    background:var(--surface-2); border:1px solid var(--accent); border-radius:12px;
+    padding:16px; width:240px; display:flex; flex-direction:column; gap:10px;
+  }
+  .avatar-edit-card label { font-size:11px; color:var(--text-dim); font-weight:600; }
+  .avatar-edit-card input[type=text] {
+    background:var(--surface-3); border:1px solid var(--border); border-radius:6px;
+    padding:7px 10px; font-size:13px; color:var(--text); width:100%; box-sizing:border-box;
+  }
+  .avatar-edit-card input[type=text]:focus { border-color:var(--accent); outline:none; }
+  .avatar-video-list {
+    display:flex; flex-direction:column; gap:4px; max-height:90px; overflow-y:auto;
+  }
+  .avatar-video-item {
+    display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-muted);
+    background:var(--surface-3); border-radius:4px; padding:3px 7px;
+  }
+  .avatar-video-item span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .avatar-video-rm {
+    background:none; border:none; cursor:pointer; color:var(--text-dim); font-size:13px;
+    padding:0 2px; flex-shrink:0; border-radius:3px;
+  }
+  .avatar-video-rm:hover { color:var(--danger); background:rgba(241,94,108,.1); }
+  .avatar-edit-actions { display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; margin-top:4px; }
+  .btn-retrain {
+    padding:0 12px; height:28px; background:var(--accent-dim); color:var(--accent);
+    border:1px solid var(--accent); border-radius:var(--radius);
+    font-size:12px; font-weight:700; font-family:var(--font); cursor:pointer;
+    transition:background 0.12s;
+  }
+  .btn-retrain:hover { background:rgba(30,215,96,.25); }
+
+  /* Synth progress */
+  .synth-progress-wrap { display:flex; flex-direction:column; gap:4px; min-width:150px; }
+  .synth-status-text { font-size:11px; color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .synth-bar-track { height:3px; background:var(--surface-3); border-radius:2px; overflow:hidden; }
+  .synth-bar-fill { height:100%; width:0%; background:var(--accent); border-radius:2px; transition:width 0.4s ease; }
+
+  /* ── Custom language select ────────────────────────────────── */
+  .custom-lang-select { position: relative; display: inline-flex; }
+  .custom-lang-btn {
+    display: flex; align-items: center; gap: 5px;
+    padding: 0 10px; height: 28px;
+    background: var(--surface-3); border: 1px solid var(--border-2); border-radius: 20px;
+    font-size: 12px; font-weight: 500; font-family: var(--font);
+    color: var(--text); cursor: pointer; white-space: nowrap;
+    transition: border-color 0.15s;
+  }
+  .custom-lang-btn:focus { border-color: var(--accent); outline: none; }
+  .custom-lang-btn svg { opacity: 0.6; flex-shrink: 0; }
+  .custom-lang-opts {
+    position: absolute; bottom: calc(100% + 6px); left: 0;
+    background: var(--surface-2); border: 1px solid var(--border-2);
+    border-radius: var(--radius); z-index: 200; min-width: 170px;
+    box-shadow: var(--shadow); padding: 4px; display: none;
+  }
+  .custom-lang-opts.open { display: block; }
+  .custom-lang-opt {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    padding: 6px 10px; background: none; border: none; text-align: left;
+    font-size: 12px; font-family: var(--font); color: var(--text);
+    cursor: pointer; border-radius: 5px; transition: background 0.1s;
+  }
+  .custom-lang-opt:hover { background: var(--hover-2); }
+  .custom-lang-opt.selected { color: var(--accent); }
+  .custom-lang-flag { font-size: 14px; line-height: 1; }
+  .custom-lang-label { flex: 1; }
+
+  /* ── Queue modal ────────────────────────────────────────────── */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    background: rgba(0,0,0,0.72); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-box {
+    background: var(--surface); border: 1px solid var(--border-2);
+    border-radius: var(--radius-lg); width: 500px; max-width: 92vw;
+    max-height: 82vh; overflow-y: auto;
+    padding: 24px; box-shadow: var(--shadow);
+  }
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
+  }
+  .modal-title { font-size: 15px; font-weight: 700; color: var(--text); }
+  .modal-close {
+    background: none; border: none; font-size: 20px; color: var(--text-dim);
+    cursor: pointer; padding: 0 4px; line-height: 1; border-radius: 4px;
+  }
+  .modal-close:hover { color: var(--text); background: var(--hover); }
+  .modal-desc { font-size: 12px; color: var(--text-muted); margin-bottom: 16px; }
+  .queue-lang-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 16px;
+  }
+  .queue-lang-item {
+    display: flex; align-items: center; gap: 7px;
+    padding: 8px 10px; border-radius: var(--radius);
+    border: 1px solid var(--border); background: var(--surface-2);
+    cursor: pointer; transition: border-color 0.12s, background 0.12s; user-select: none;
+  }
+  .queue-lang-item:hover { border-color: var(--border-2); }
+  .queue-lang-item.checked { border-color: var(--accent); background: var(--accent-dim); }
+  .queue-lang-item .q-flag { font-size: 15px; line-height: 1; }
+  .queue-lang-item .q-code { font-size: 11px; font-weight: 700; color: var(--text); }
+  .queue-lang-item .q-name { font-size: 10px; color: var(--text-muted); }
+  .queue-lang-item .q-check {
+    margin-left: auto; width: 14px; height: 14px; border-radius: 3px;
+    border: 1.5px solid var(--border-2); background: var(--surface-3);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .queue-lang-item.checked .q-check {
+    background: var(--accent); border-color: var(--accent);
+  }
+  .queue-lang-item.checked .q-check::after {
+    content: ""; display: block; width: 7px; height: 4px;
+    border-left: 1.5px solid #000; border-bottom: 1.5px solid #000;
+    transform: rotate(-45deg) translate(0px, -1px);
+  }
+  .queue-actions {
+    display: flex; align-items: center; gap: 8px; padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .queue-start-btn {
+    padding: 0 20px; height: 34px;
+    background: var(--accent); color: var(--accent-text);
+    border: none; border-radius: var(--radius);
+    font-size: 13px; font-weight: 700; font-family: var(--font);
+    cursor: pointer; transition: filter 0.15s;
+  }
+  .queue-start-btn:hover:not(:disabled) { filter: brightness(1.1); }
+  .queue-start-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .queue-progress { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .queue-status-line { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+  .queue-result-list { display: flex; flex-direction: column; gap: 4px; }
+  .queue-result-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; padding: 3px 6px; border-radius: 4px;
+    background: var(--surface-2);
+  }
+  .q-res-flag { font-size: 13px; }
+  .q-res-code { font-weight: 700; color: var(--text); min-width: 24px; }
+  .q-res-msg { color: var(--text-muted); flex: 1; }
+  .q-res-done { color: var(--accent); }
+  .q-res-error { color: var(--danger); }
+  .q-res-working { color: var(--text-dim); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:.4 } }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+
+    <!-- ── Main area ─────────────────────────────────────────── -->
+    <div class="main-area" id="main-area">
+
+      <!-- ① Home ─────────────────────────────────────────────── -->
+      <div class="view active" id="home-view">
+        <div class="home-header">
+          <div class="home-brand">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            </svg>
+            <span class="home-brand-name">Transcriber</span>
+          </div>
+          <button class="btn-settings" id="btn-settings" title="Configuración">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="home-nav">
+          <button class="home-nav-btn active" id="nav-projects">Proyectos</button>
+          <button class="home-nav-btn" id="nav-avatars">Avatares</button>
+        </div>
+
+        <div class="home-content">
+          <div id="projects-section">
+          <div class="home-actions">
+            <button class="btn-create" id="btn-create-project">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              Crear proyecto
+            </button>
+            <button class="btn-import" id="btn-import-tyt">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Importar
+            </button>
+            <input type="file" id="import-tyt-input" accept=".tyt" class="hidden">
+          </div>
+
+          <div class="home-section-title" id="projects-section-title">Proyectos</div>
+          <div id="projects-container">
+            <!-- filled by JS -->
+          </div>
+          </div><!-- /projects-section -->
+
+          <div id="avatars-section" class="hidden">
+            <div class="avatar-grid" id="avatars-grid">
+              <!-- filled by JS -->
+            </div>
+          </div>
+        </div><!-- /home-content -->
+
+        <span class="home-version">v1.0.0</span>
+      </div>
+
+      <!-- ② Settings ──────────────────────────────────────────── -->
+      <div class="view" id="settings-view">
+        <div class="view-topbar">
+          <button class="back-link" id="settings-back-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            Proyectos
+          </button>
+          <span class="view-title">Configuración</span>
+        </div>
+        <div class="view-scrollable">
+          <div class="settings-inner">
+
+            <!-- Groq API Key -->
+            <div class="settings-section">
+              <div class="settings-section-title">API Key de Groq</div>
+              <div class="settings-section-desc">Necesaria para la traducción automática.</div>
+              <div class="settings-row">
+                <input type="password" id="settings-groq-key" class="settings-input"
+                    placeholder="gsk_…" autocomplete="off" spellcheck="false">
+                <button class="btn-key-vis" id="settings-key-vis-btn" title="Mostrar / ocultar">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </button>
+                <button class="btn-settings-save" id="save-groq-btn">Guardar</button>
+              </div>
+            </div>
+
+            <!-- Projects folder -->
+            <div class="settings-section">
+              <div class="settings-section-title">Carpeta de proyectos</div>
+              <div class="settings-section-desc">Ruta donde se guardan los proyectos en disco.</div>
+              <div class="settings-row">
+                <input type="text" id="settings-projects-dir" class="settings-input-plain"
+                    placeholder="projects" spellcheck="false">
+                <button class="btn-settings-save" id="save-dir-btn">Guardar</button>
+              </div>
+            </div>
+
+            <!-- Clear all -->
+            <div class="settings-section">
+              <div class="settings-section-title">Limpiar programa</div>
+              <div class="settings-section-desc">Elimina todos los proyectos y exportaciones guardados en disco. Esta acción no se puede deshacer.</div>
+              <button class="btn-danger" id="clear-all-btn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"/>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                  <path d="M10 11v6M14 11v6"/>
+                  <path d="M9 6V4h6v2"/>
+                </svg>
+                Limpiar todo
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ③ Upload ─────────────────────────────────────────── -->
+      <div class="view" id="upload-view">
+        <div class="view-topbar">
+          <button class="back-link" id="upload-back-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            Proyectos
+          </button>
+          <span class="view-title" id="upload-project-name">Nuevo proyecto</span>
+        </div>
+        <div class="view-scrollable">
+        <div class="upload-inner">
+
+          <div class="upload-zone" id="upload-zone">
+            <svg class="upload-icon-wrap" width="32" height="32" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <div class="lbl" id="upload-label">Arrastrá un video, o hacé click para buscar</div>
+            <div class="sublbl" id="upload-sublbl">MP4, MOV, MKV, AVI, MP3, WAV y más</div>
+          </div>
+
+          <div class="form-section">
+            <div class="form-row">
+              <label for="lang-select">Idioma</label>
+              <select id="lang-select">
+                <option value="auto">Auto detectar</option>
+                <option value="es" selected>Español</option>
+                <option value="en">English</option>
+                <option value="fr">Français</option>
+                <option value="de">Deutsch</option>
+                <option value="it">Italiano</option>
+                <option value="pt">Português</option>
+                <option value="ru">Русский</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+                <option value="zh">中文</option>
+              </select>
+            </div>
+
+            <div class="form-row">
+              <label for="model-select">Modelo</label>
+              <select id="model-select">
+                <option value="tiny">Tiny</option>
+                <option value="base">Base</option>
+                <option value="small" selected>Small</option>
+                <option value="medium">Medium</option>
+                <option value="large-v2">Large v2</option>
+                <option value="large-v3">Large v3</option>
+              </select>
+            </div>
+            <p class="model-desc" id="model-desc"></p>
+
+            <button class="vocab-toggle" id="vocab-toggle" type="button">
+              <svg class="vocab-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+              Vocabulario personalizado
+            </button>
+            <div class="vocab-body" id="vocab-body">
+              <p class="vocab-hint">Nombres propios, marcas, términos técnicos — uno por línea.</p>
+              <textarea class="vocab-input" id="vocab-input"
+                placeholder="Ej:&#10;Santino&#10;Notion&#10;API REST"></textarea>
+            </div>
+          </div>
+
+          <button class="btn-primary" id="transcribe-btn" disabled>Transcribir</button>
+        </div>
+        </div><!-- /view-scrollable -->
+      </div>
+
+      <!-- ④ Upload progress (inline bar) ─────────────────────── -->
+      <div class="view" id="upload-progress-view">
+        <div class="view-topbar">
+          <span class="view-title" id="uploading-project-name">Subiendo…</span>
+        </div>
+        <div class="view-scrollable">
+          <div style="width:100%;max-width:480px">
+            <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px" id="upload-prog-label">Subiendo…</p>
+            <div class="proc-track"><div class="proc-fill" id="upload-prog-fill" style="background:var(--accent)"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ⑤ Processing (transcription) ───────────────────────── -->
+      <div class="view" id="processing-view">
+        <div class="view-topbar">
+          <span class="view-title" id="proc-project-name"></span>
+        </div>
+        <div class="view-scrollable">
+        <div class="processing-inner">
+          <div class="proc-pct" id="proc-pct">0%</div>
+          <div class="proc-track"><div class="proc-fill" id="proc-fill"></div></div>
+          <div class="proc-sublabel" id="proc-sublabel">Iniciando…</div>
+          <div class="status-row">
+            <span class="dots"><span></span><span></span><span></span></span>
+            <span id="status-label">Cargando modelo</span>
+          </div>
+        </div>
+        </div><!-- /view-scrollable -->
+      </div>
+
+      <!-- ⑥ Error ─────────────────────────────────────────────── -->
+      <div class="view" id="error-view">
+        <div class="error-inner">
+          <div class="error-box" id="error-box"></div>
+          <button class="btn-ghost" id="retry-btn">Volver al inicio</button>
+        </div>
+      </div>
+
+      <!-- ⑦ Editor ─────────────────────────────────────────────── -->
+      <div class="view" id="editor-view">
+
+        <!-- Header -->
+        <div class="editor-header">
+          <button class="editor-back" id="editor-back-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            Proyectos
+          </button>
+
+          <div class="editor-project-name" id="editor-project-name"
+              contenteditable="plaintext-only" spellcheck="false">Untitled</div>
+
+          <div class="lang-tabs" id="lang-tabs-header">
+            <button class="lang-tab active" id="tab-es">ES</button>
+          </div>
+
+          <div class="editor-header-right">
+            <button class="btn-tyt" id="tyt-btn">Exportar .tyt</button>
+            <button class="btn-export" id="export-btn">Guardar todo</button>
+          </div>
+        </div>
+
+        <!-- Body: subtitle list + video -->
+        <div class="editor-body">
+          <div class="subs-panel" id="subs-panel">
+            <div class="subs-empty">Cargando subtítulos…</div>
+          </div>
+          <div class="video-panel" id="video-panel">
+            <video id="editor-video" controls preload="metadata"></video>
+            <div class="sub-overlay" id="sub-overlay"></div>
+            <div class="no-video-msg" id="no-video-msg" style="display:none">
+              Video no disponible
+            </div>
+          </div>
+        </div>
+
+        <!-- Toolbar: workflow steps -->
+        <div class="editor-toolbar">
+
+          <div class="toolbar-left">
+            <div class="lang-tabs" id="fmt-tabs">
+              <button class="lang-tab active" id="fmt-tab-srt">SRT</button>
+              <button class="lang-tab" id="fmt-tab-vtt">VTT</button>
+            </div>
+          </div>
+
+          <div class="toolbar-sep"></div>
+
+          <div class="workflow-steps">
+
+            <!-- Step 1: Translation -->
+            <div class="step-pill" id="step-translate">
+              <div class="step-badge">1</div>
+              <span class="step-label">Traducción</span>
+              <div class="step-action">
+                <div class="custom-lang-select" id="target-lang-wrap">
+                  <button class="custom-lang-btn" id="target-lang-btn" type="button">
+                    <span id="target-lang-flag">🇺🇸</span>
+                    <span id="target-lang-code">EN</span>
+                    <svg width="8" height="5" viewBox="0 0 8 5" fill="none">
+                      <path d="M1 1l3 3 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                  <div class="custom-lang-opts" id="target-lang-opts"></div>
+                </div>
+                <button class="step-btn" id="translate-btn">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="5 3 19 12 5 21 5 3"/>
+                  </svg>
+                  Traducir
+                </button>
+                <div class="step-spinner hidden" id="trans-spinner">
+                  <span class="dots"><span></span><span></span><span></span></span>
+                  <span class="step-timer" id="trans-time"></span>
+                </div>
+              </div>
+            </div>
+
+            <svg class="step-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+
+            <!-- Step 2: Audio -->
+            <div class="step-pill" id="step-audio">
+              <div class="step-badge">2</div>
+              <span class="step-label" id="step-audio-label">Audio</span>
+              <div class="step-action" id="audio-action">
+                <div class="hidden" id="audio-controls">
+                  <div class="avatar-select-wrap">
+                    <select class="voice-select-mini" id="avatar-select">
+                      <option value="">Sin avatar</option>
+                    </select>
+                  </div>
+                  <select class="voice-select-mini" id="voice-select">
+                    <option value="aria">Aria — US ♀</option>
+                    <option value="jenny">Jenny — US ♀</option>
+                    <option value="guy">Guy — US ♂</option>
+                    <option value="andrew">Andrew — US ♂</option>
+                    <option value="sonia">Sonia — GB ♀</option>
+                    <option value="natasha">Natasha — AU ♀</option>
+                  </select>
+                </div>
+                <button class="step-btn ghost" id="synth-btn" disabled>
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="5 3 19 12 5 21 5 3"/>
+                  </svg>
+                  Generar
+                </button>
+                <div class="step-spinner hidden" id="synth-spinner">
+                  <div class="synth-progress-wrap">
+                    <span class="synth-status-text" id="synth-status-text">Preparando…</span>
+                    <div class="synth-bar-track"><div class="synth-bar-fill" id="synth-bar-fill"></div></div>
+                    <span class="step-timer" id="synth-time"></span>
+                  </div>
+                </div>
+                <button class="step-dl-btn hidden" id="dl-audio-btn" title="Descargar MP3">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+          </div><!-- /workflow-steps -->
+
+          <button class="icon-btn" id="queue-all-btn" title="Generar todos los idiomas en cola" style="margin-left:10px;flex-shrink:0">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+
+        </div><!-- /editor-toolbar -->
+
+      </div><!-- /editor-view -->
+
+    </div><!-- /main-area -->
+  </div><!-- /app-shell -->
+
+  <!-- ── Queue-all modal ─────────────────────────────────── -->
+  <div class="modal-overlay hidden" id="queue-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">Generar todos los idiomas</span>
+        <button class="modal-close" id="queue-modal-close">✕</button>
+      </div>
+      <p class="modal-desc">Selecciona los idiomas. Se traducirán y generarán en audio uno por uno.</p>
+      <div class="queue-lang-grid" id="queue-lang-grid"></div>
+      <div class="queue-actions">
+        <button class="btn-ghost" id="queue-select-all" style="font-size:12px;padding:0 12px;height:30px">Seleccionar todo</button>
+        <button class="btn-ghost" id="queue-deselect-all" style="font-size:12px;padding:0 12px;height:30px">Ninguno</button>
+        <div style="flex:1"></div>
+        <button class="queue-start-btn" id="queue-start-btn">▶ Iniciar cola</button>
+      </div>
+      <div class="queue-progress hidden" id="queue-progress">
+        <p class="queue-status-line" id="queue-status-line">Procesando…</p>
+        <div class="queue-result-list" id="queue-result-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  // ══════════════════════════════════════════════════════════
+  // HELPERS
+  // ══════════════════════════════════════════════════════════
+  function $id(id) { return document.getElementById(id); }
+
+  function showView(id) {
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    $id(id).classList.add("active");
+  }
+
+  function formatTime(s) {
+    s = Math.max(0, Math.round(s));
+    if (s >= 60) { const m = Math.floor(s/60), sec = s%60; return sec ? `${m}m ${sec}s` : `${m}m`; }
+    return `${s}s`;
+  }
+
+  function dlFile(content, filename, mime) {
+    const url = URL.createObjectURL(new Blob([content], { type: mime }));
+    Object.assign(document.createElement("a"), { href: url, download: filename }).click();
+    URL.revokeObjectURL(url);
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return d.toLocaleDateString("es-AR", { day:"2-digit", month:"short", year:"numeric" });
+  }
+
+  function debounce(fn, ms) {
+    let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // STATE
+  // ══════════════════════════════════════════════════════════
+  let appSettings      = {};   // loaded at startup
+  let currentProjectId = null;
+  let selectedFile     = null;
+  let videoObjectURL   = null;
+  let taskId           = null;
+  let estimatedSecs    = null;
+  let progressStart    = null;
+  let originalName     = "";
+  let transcriptText   = "";
+  let srtTextES        = "";
+
+  let subsES         = [];
+  let langSubs       = {};   // { "en": [...], "fr": [...], ... }
+  let langAudio      = {};   // { "en": Audio, "fr": Audio, ... }
+  let activeLang     = "es";
+  let editorReady    = false;
+
+  // Language display names (mirrors backend LANG_NAMES) — top 12 by global speakers
+  const LANG_NAMES = {
+    en:"English", zh:"中文",    fr:"Français", ar:"العربية",
+    pt:"Português", ru:"Русский", de:"Deutsch", ja:"日本語",
+    ko:"한국어",  tr:"Türkçe",  it:"Italiano", pl:"Polski",
+  };
+  const LANG_FLAGS = {
+    en:"🇺🇸", zh:"🇨🇳", fr:"🇫🇷", ar:"🇸🇦",
+    pt:"🇧🇷", ru:"🇷🇺", de:"🇩🇪", ja:"🇯🇵",
+    ko:"🇰🇷", tr:"🇹🇷", it:"🇮🇹", pl:"🇵🇱",
+  };
+
+  // Currently selected target language for the translate step
+  let selectedTargetLang = "en";
+
+  const _activeTasks = new Set();
+
+  async function _cancelActiveTasks() {
+    const tids = [..._activeTasks];
+    _activeTasks.clear();
+    for (const tid of tids) {
+      await fetch(`/api/tasks/${tid}/cancel`, { method: "POST" }).catch(() => {});
+    }
+  }
+
+  let countdownTimer = null;
+  let pollTimer      = null;
+
+  let transTaskId         = null;
+  let transTimer          = null;
+  let transCountdown      = null;
+  let transRemaining      = null;
+  let translateResetTimer = null;
+
+  let synthTaskId     = null;
+  let synthTimer      = null;
+  let synthCountdown  = null;
+  let synthRemaining  = null;
+  let synthResetTimer = null;
+  // synthAudioEl kept as alias to the most-recently generated audio element
+  let synthAudioEl    = null;
+
+  // ══════════════════════════════════════════════════════════
+  // MODEL DESCRIPTIONS
+  // ══════════════════════════════════════════════════════════
+  const MODELS = {
+    tiny:       { desc: "Rápido, precisión básica",          ram: "~150 MB" },
+    base:       { desc: "Rápido, mejor que Tiny",            ram: "~290 MB" },
+    small:      { desc: "Equilibrado. Buen punto de partida", ram: "~470 MB" },
+    medium:     { desc: "Muy buena precisión",               ram: "~1.5 GB" },
+    "large-v2": { desc: "Alta precisión, para subtítulos",   ram: "~3 GB"   },
+    "large-v3": { desc: "Máxima precisión",                  ram: "~3 GB"   },
+  };
+
+  $id("model-select").addEventListener("change", () => {
+    const m = MODELS[$id("model-select").value];
+    $id("model-desc").textContent = m ? `${m.desc}  ·  RAM: ${m.ram}` : "";
+  });
+  $id("model-select").dispatchEvent(new Event("change"));
+
+  // ══════════════════════════════════════════════════════════
+  // SETTINGS
+  // ══════════════════════════════════════════════════════════
+  // Lightweight fetch — called on startup to populate appSettings
+  async function fetchAppSettings() {
+    try {
+      appSettings = await fetch("/api/settings").then(r => r.json());
+    } catch(_) {}
+  }
+
+  // Full load — called when the settings view opens
+  async function loadSettings() {
+    try {
+      const s = await fetch("/api/settings").then(r => r.json());
+      appSettings = s;
+      $id("settings-groq-key").value     = s.groq_api_key  || "";
+      $id("settings-projects-dir").value = s.projects_dir  || "";
+    } catch(_) {}
+  }
+
+  // Decide visibility of avatar-select vs voice-select based on ready avatar count
+  function _updateAudioSourceControls() {
+    const ready  = (_avatarList || []).filter(a => a.status === "ready");
+    const count  = ready.length;
+    const avWrap = $id("avatar-select") && $id("avatar-select").closest(".avatar-select-wrap");
+    const vSel   = $id("voice-select");
+    if (!avWrap || !vSel) return;
+    if (count === 0) {
+      avWrap.style.display = "none";   // no avatars → show EdgeTTS only
+      vSel.style.display   = "";
+    } else if (count === 1) {
+      avWrap.style.display = "";       // 1 avatar → show both
+      vSel.style.display   = "";
+    } else {
+      avWrap.style.display = "";       // 2+ avatars → hide EdgeTTS
+      vSel.style.display   = "none";
+    }
+  }
+
+  // Kept as no-op alias so existing callers don't error
+  function _applyVCToToolbar()          { _updateAudioSourceControls(); }
+  function _updateVoiceSelectVisibility(){ _updateAudioSourceControls(); }
+
+  $id("btn-settings").addEventListener("click", () => {
+    loadSettings();
+    showView("settings-view");
+  });
+
+  $id("settings-back-btn").addEventListener("click", () => {
+    showView("home-view");
+    loadProjects();
+  });
+
+  $id("settings-key-vis-btn").addEventListener("click", () => {
+    const inp = $id("settings-groq-key");
+    inp.type = inp.type === "password" ? "text" : "password";
+  });
+
+  $id("save-groq-btn").addEventListener("click", async () => {
+    const btn = $id("save-groq-btn");
+    const key = $id("settings-groq-key").value.trim();
+    try {
+      await fetch("/api/settings", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ groq_api_key: key }),
+      });
+      btn.textContent = "✓ Guardado";
+      setTimeout(() => { btn.textContent = "Guardar"; }, 2000);
+    } catch(_) { alert("Error al guardar la API key."); }
+  });
+
+  $id("save-dir-btn").addEventListener("click", async () => {
+    const btn = $id("save-dir-btn");
+    const dir = $id("settings-projects-dir").value.trim();
+    try {
+      await fetch("/api/settings", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projects_dir: dir }),
+      });
+      btn.textContent = "✓ Guardado";
+      setTimeout(() => { btn.textContent = "Guardar"; }, 2000);
+    } catch(_) { alert("Error al guardar la ruta."); }
+  });
+
+  // Avatar select change → update audio source controls
+  document.addEventListener("change", e => {
+    if (e.target.id === "avatar-select") {
+      _updateAudioSourceControls();
+    }
+  });
+
+  $id("clear-all-btn").addEventListener("click", async () => {
+    if (!confirm("¿Limpiar todos los proyectos y exportaciones? Esta acción no se puede deshacer.")) return;
+    try {
+      await fetch("/api/clear", { method: "POST" });
+      alert("Programa limpiado correctamente.");
+    } catch(_) { alert("Error al limpiar."); }
+  });
+
+  // ══════════════════════════════════════════════════════════
+  // HOME — project list
+  // ══════════════════════════════════════════════════════════
+  async function loadProjects(attempt = 0) {
+    try {
+      const resp = await fetch("/api/projects?t=" + Date.now());
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const projects = await resp.json();
+      renderProjectGrid(Array.isArray(projects) ? projects : []);
+    } catch(_) {
+      if (attempt < 3) {
+        setTimeout(() => loadProjects(attempt + 1), 800);
+      } else {
+        renderProjectGrid([]);
+      }
+    }
+  }
+
+  function renderProjectGrid(projects) {
+    const container = $id("projects-container");
+
+    if (!projects.length) {
+      container.innerHTML = `
+        <div class="projects-empty">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-dim)">
+            <rect x="2" y="7" width="20" height="15" rx="2"/>
+            <path d="M17 2H7L2 7"/>
+            <line x1="7" y1="12" x2="17" y2="12"/>
+            <line x1="7" y1="16" x2="13" y2="16"/>
+          </svg>
+          <p>No hay proyectos aún — creá el primero</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = "";
+    const grid = document.createElement("div");
+    grid.className = "projects-grid";
+
+    projects.forEach(proj => {
+      const hasContent = !!(proj.srtES || Object.keys(proj.langs || {}).length);
+      const subCount   = proj.srtES ? proj.srtES.trim().split(/\n\s*\n/).length : 0;
+
+      const card = document.createElement("div");
+      card.className = "project-card";
+      card.dataset.id = proj.id;
+      card.innerHTML = `
+        <div class="card-thumb ${hasContent ? "card-thumb-has-content" : ""}">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="7" width="20" height="15" rx="2"/>
+            <path d="M17 2H7L2 7"/>
+            <line x1="7" y1="12" x2="17" y2="12"/>
+            <line x1="7" y1="16" x2="13" y2="16"/>
+          </svg>
+          <div class="card-play-overlay">
+            <div class="play-circle">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="card-name" contenteditable="plaintext-only" spellcheck="false"
+              title="Doble click para renombrar">${escHtml(proj.name)}</div>
+          <div class="card-meta">
+            <div class="card-meta-top">
+              <span>${fmtDate(proj.updatedAt)}</span>
+              ${subCount > 0 ? `<span>${subCount} subs</span>` : ""}
+            </div>
+            ${Object.keys(proj.langs || {}).length ? `<div class="card-badges">${
+              Object.keys(proj.langs).map(c =>
+                `<span class="card-badge">${LANG_FLAGS[c] || ""}${c.toUpperCase()}</span>`
+              ).join("")
+            }</div>` : ""}
+          </div>
+        </div>
+        <div class="card-actions">
+          <button class="card-action-btn danger" title="Eliminar proyecto" data-delete="${proj.id}">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6"/>
+              <path d="M9 6V4h6v2"/>
+            </svg>
+          </button>
+        </div>`;
+
+      card.querySelector(".card-thumb").addEventListener("click", () => openProject(proj.id));
+      card.querySelector(".card-body").addEventListener("click", e => {
+        if (e.target.classList.contains("card-name")) return;
+        openProject(proj.id);
+      });
+
+      const nameEl = card.querySelector(".card-name");
+      nameEl.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); nameEl.blur(); } });
+      nameEl.addEventListener("blur", async () => {
+        const newName = nameEl.innerText.trim() || proj.name;
+        nameEl.textContent = newName;
+        if (newName !== proj.name) {
+          await fetch(`/api/projects/${proj.id}`, {
+            method: "PUT", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: newName }),
+          });
+          proj.name = newName;
+        }
+      });
+      nameEl.addEventListener("click", e => e.stopPropagation());
+
+      card.querySelector("[data-delete]").addEventListener("click", async e => {
+        e.stopPropagation();
+        if (!confirm(`¿Eliminar "${proj.name}"?`)) return;
+        await fetch(`/api/projects/${proj.id}`, { method: "DELETE" });
+        card.remove();
+        if (!grid.children.length) loadProjects();
+      });
+
+      grid.appendChild(card);
+    });
+
+    container.appendChild(grid);
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  // ── Create project ────────────────────────────────────────
+  $id("btn-create-project").addEventListener("click", () => {
+    currentProjectId = null;
+    originalName     = "";
+    resetUploadState();
+    $id("upload-project-name").textContent = "Nuevo proyecto";
+    showView("upload-view");
+  });
+
+  // ── Import .tyt ───────────────────────────────────────────
+  $id("btn-import-tyt").addEventListener("click", () => $id("import-tyt-input").click());
+  $id("import-tyt-input").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const proj = await fetch("/api/import-tyt", { method: "POST", body: fd }).then(r => r.json());
+      e.target.value = "";
+      if (proj.id) openProject(proj.id);
+    } catch(err) {
+      e.target.value = "";
+      alert("Error al importar el archivo .tyt");
+    }
+  });
+
+  // ── Open existing project ─────────────────────────────────
+  async function openProject(pid) {
+    const proj = await fetch(`/api/projects/${pid}`).then(r => r.json());
+    if (proj.error) return;
+
+    currentProjectId = pid;
+    originalName     = proj.originalName || proj.name;
+
+    subsES      = parseSRT(proj.srtES || "");
+    langSubs    = {};
+    langAudio   = {};
+    activeLang  = "es";
+    editorReady = true;
+    videoObjectURL = null;
+
+    // Load all translated languages from langs dict
+    const langs = proj.langs || {};
+    Object.entries(langs).forEach(([code, data]) => {
+      if (data.srt) {
+        langSubs[code] = parseSRT(data.srt);
+        // Pre-load audio from project route if it exists
+        if (data.audioPath) {
+          const a = new Audio(`/api/projects/${proj.id}/audio/${code}`);
+          a.preload = "auto";
+          langAudio[code] = a;
+        }
+      }
+    });
+
+    Object.values(langAudio).forEach(a => { a.pause(); a.src = ""; });
+    synthAudioEl = null;
+    editorVideo.muted = false;
+
+    $id("editor-project-name").textContent = proj.name;
+    rebuildLangTabs();
+
+    resetTranslateBtn();
+    $id("trans-spinner").classList.add("hidden");
+    $id("step-translate").classList.remove("active-step", "done-step");
+    if (Object.keys(langSubs).length) {
+      $id("step-translate").classList.add("done-step");
+    }
+
+    $id("audio-controls").classList.add("hidden");
+    $id("synth-btn").disabled = true;
+    $id("synth-btn").classList.add("ghost");
+    $id("synth-spinner").classList.add("hidden");
+    $id("dl-audio-btn").classList.add("hidden");
+    $id("step-audio").classList.remove("active-step", "done-step");
+
+    if (Object.keys(langSubs).length) activateAudioStep();
+
+    editorVideo.onerror = null;
+    editorVideo.src = `/api/projects/${pid}/video`;
+    editorVideo.style.display = "block";
+    $id("no-video-msg").style.display = "none";
+    editorVideo.onerror = () => {
+      editorVideo.style.display = "none";
+      $id("no-video-msg").style.display = "block";
+    };
+
+    // Reset format tabs
+    activeFmt = "srt";
+    $id("fmt-tab-srt").classList.add("active");
+    $id("fmt-tab-vtt").classList.remove("active");
+
+    renderSubList(getActiveSubs());
+    setupVideoSync();
+    showView("editor-view");
+  }
+
+  async function goHome() {
+    if (editorReady) {
+      editorVideo.pause();
+      Object.values(langAudio).forEach(a => a.pause());
+      editorVideo.muted = false;
+      flushEdits(getActiveSubs());
+      await saveProject();
+    }
+    editorReady = false;
+    currentProjectId = null;
+    showView("home-view");
+    loadProjects();
+  }
+
+  $id("retry-btn").addEventListener("click", () => { showView("home-view"); loadProjects(); });
+
+  // ══════════════════════════════════════════════════════════
+  // AUTO-SAVE (debounced)
+  // ══════════════════════════════════════════════════════════
+  const debouncedSave = debounce(saveProject, 1500);
+
+  async function saveProject() {
+    if (!currentProjectId) return;
+    // Build langs payload with current SRT edits
+    const langsPayload = {};
+    Object.entries(langSubs).forEach(([code, subs]) => {
+      langsPayload[code] = { srt: serializeSRT(subs) };
+    });
+    await fetch(`/api/projects/${currentProjectId}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        srtES: serializeSRT(subsES),
+        srtEN: langsPayload.en?.srt || "",   // backward compat
+        langs: langsPayload,
+        originalName,
+      }),
+    }).catch(() => {});
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // UPLOAD / TRANSCRIBE FLOW
+  // ══════════════════════════════════════════════════════════
+  function resetUploadState() {
+    selectedFile = null; taskId = null; estimatedSecs = null; progressStart = null;
+    transcriptText = srtTextES = "";
+    subsES = []; langSubs = {}; langAudio = {}; editorReady = false;
+    if (videoObjectURL) { URL.revokeObjectURL(videoObjectURL); videoObjectURL = null; }
+    $id("upload-label").textContent  = "Arrastrá un video, o hacé click para buscar";
+    $id("upload-sublbl").textContent = "MP4, MOV, MKV, AVI, MP3, WAV y más";
+    $id("transcribe-btn").disabled   = true;
+  }
+
+  $id("vocab-toggle").addEventListener("click", () => {
+    const open = $id("vocab-body").classList.toggle("open");
+    $id("vocab-toggle").classList.toggle("open", open);
+  });
+
+  $id("upload-zone").addEventListener("click", () => {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "video/*,audio/*";
+    inp.onchange = () => { if (inp.files[0]) pickFile(inp.files[0]); };
+    inp.click();
+  });
+  $id("upload-zone").addEventListener("dragover", e => { e.preventDefault(); $id("upload-zone").classList.add("drag-over"); });
+  $id("upload-zone").addEventListener("dragleave", () => $id("upload-zone").classList.remove("drag-over"));
+  $id("upload-zone").addEventListener("drop", e => {
+    e.preventDefault(); $id("upload-zone").classList.remove("drag-over");
+    if (e.dataTransfer.files[0]) pickFile(e.dataTransfer.files[0]);
+  });
+
+  function pickFile(f) {
+    selectedFile = f;
+    originalName = f.name.replace(/\.[^.]+$/, "") || "transcription";
+    $id("upload-label").textContent  = f.name;
+    $id("upload-sublbl").textContent = `${(f.size/1024/1024).toFixed(1)} MB`;
+    $id("transcribe-btn").disabled   = false;
+  }
+
+  $id("upload-back-btn").addEventListener("click", () => { _cancelActiveTasks(); showView("home-view"); loadProjects(); });
+  $id("transcribe-btn").addEventListener("click", () => { if (selectedFile) startFlow(); });
+
+  async function startFlow() {
+    $id("upload-prog-label").textContent      = "Creando proyecto…";
+    $id("upload-prog-fill").style.width       = "0%";
+    $id("uploading-project-name").textContent = originalName || "Nuevo proyecto";
+    showView("upload-progress-view");
+
+    if (!currentProjectId) {
+      try {
+        const proj = await fetch("/api/projects", { method: "POST" }).then(r => r.json());
+        currentProjectId = proj.id;
+      } catch(e) {
+        showError("No se pudo crear el proyecto.");
+        return;
+      }
+    }
+
+    $id("upload-prog-label").textContent = "Subiendo…";
+
+    const fd  = new FormData();
+    fd.append("video", selectedFile);
+    fd.append("project_id", currentProjectId);
+    const xhr = new XMLHttpRequest();
+
+    xhr.upload.addEventListener("progress", e => {
+      if (!e.lengthComputable) return;
+      const pct = (e.loaded / e.total) * 100;
+      $id("upload-prog-fill").style.width   = pct + "%";
+      $id("upload-prog-label").textContent  = `Subiendo… ${Math.round(pct)}%`;
+    });
+
+    xhr.onload = async () => {
+      if (xhr.status !== 200) { showError(`Error al subir (${xhr.status}).`); return; }
+      taskId = JSON.parse(xhr.responseText).task_id;
+
+      if (selectedFile) videoObjectURL = URL.createObjectURL(selectedFile);
+
+      try {
+        const lang  = $id("lang-select").value;
+        const model = $id("model-select").value;
+        const vocab = $id("vocab-input").value.split("\n").map(w => w.trim()).filter(Boolean);
+        const res   = await fetch("/api/transcribe", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ task_id: taskId, language: lang, model, vocabulary: vocab,
+                                project_id: currentProjectId }),
+        });
+        if (!res.ok) throw new Error("No se pudo iniciar");
+        const d = await res.json();
+        estimatedSecs = d.estimated || null;
+      } catch(e) { showError(e.message); return; }
+
+      $id("proc-project-name").textContent = originalName;
+      showView("processing-view");
+      startProgress();
+      startPolling();
+    };
+    xhr.onerror = () => showError("Error de red al subir.");
+    xhr.open("POST", "/api/upload");
+    xhr.send(fd);
+  }
+
+  function startProgress() {
+    clearInterval(countdownTimer);
+    progressStart = Date.now();
+    function tick() {
+      const elapsed = (Date.now() - progressStart) / 1000;
+      const pct     = estimatedSecs
+        ? Math.min(95, (elapsed / estimatedSecs) * 100)
+        : Math.min(90, (elapsed / 60) * 100);
+      $id("proc-pct").textContent      = Math.round(pct) + "%";
+      $id("proc-fill").style.width     = pct + "%";
+      const rem = estimatedSecs ? Math.max(0, estimatedSecs - elapsed) : null;
+      $id("proc-sublabel").textContent = rem !== null ? `~${formatTime(rem)} restante` : "Procesando…";
+    }
+    tick();
+    countdownTimer = setInterval(tick, 1000);
+  }
+
+  function startPolling() {
+    clearInterval(pollTimer);
+    _activeTasks.add(taskId);
+    pollTimer = setInterval(async () => {
+      try {
+        const d = await fetch(`/api/status/${taskId}`).then(r => r.json());
+        if      (d.status === "loading")      $id("status-label").textContent = "Cargando modelo";
+        else if (d.status === "transcribing") $id("status-label").textContent = "Transcribiendo audio";
+        else if (d.status === "done") {
+          clearInterval(countdownTimer); clearInterval(pollTimer);
+          _activeTasks.delete(taskId);
+          $id("proc-pct").textContent  = "100%";
+          $id("proc-fill").style.width = "100%";
+          if (d.original_name) originalName = d.original_name;
+          transcriptText = d.text || "";
+          srtTextES      = d.srt  || "";
+          openEditorAfterTranscription();
+        } else if (d.status === "error" || d.status === "cancelled") {
+          clearInterval(countdownTimer); clearInterval(pollTimer);
+          _activeTasks.delete(taskId);
+          if (d.status === "error") showError(d.error || "Error en la transcripción.");
+        }
+      } catch(_) {}
+    }, 2000);
+  }
+
+  function openEditorAfterTranscription() {
+    subsES      = parseSRT(srtTextES);
+    langSubs    = {};
+    langAudio   = {};
+    activeLang  = "es";
+    editorReady = true;
+
+    $id("editor-project-name").textContent = originalName;
+    rebuildLangTabs();
+
+    resetTranslateBtn();
+    $id("trans-spinner").classList.add("hidden");
+    $id("step-translate").classList.remove("active-step", "done-step");
+
+    $id("audio-controls").classList.add("hidden");
+    $id("synth-btn").disabled = true;
+    $id("synth-btn").classList.add("ghost");
+    $id("synth-spinner").classList.add("hidden");
+    $id("dl-audio-btn").classList.add("hidden");
+    $id("step-audio").classList.remove("active-step", "done-step");
+
+    activeFmt = "srt";
+    $id("fmt-tab-srt").classList.add("active");
+    $id("fmt-tab-vtt").classList.remove("active");
+
+    if (videoObjectURL) {
+      editorVideo.src = videoObjectURL;
+      editorVideo.load();
+      $id("no-video-msg").style.display = "none";
+      editorVideo.style.display = "block";
+    } else {
+      editorVideo.style.display = "none";
+      $id("no-video-msg").style.display = "block";
+    }
+
+    renderSubList(subsES);
+    setupVideoSync();
+
+    if (currentProjectId && originalName) {
+      fetch(`/api/projects/${currentProjectId}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: originalName, originalName }),
+      }).catch(() => {});
+    }
+
+    showView("editor-view");
+  }
+
+  function showError(msg) {
+    $id("error-box").textContent = msg;
+    showView("error-view");
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // EDITOR — subtitle helpers
+  // ══════════════════════════════════════════════════════════
+  const editorVideo = $id("editor-video");
+  const subsPanel   = $id("subs-panel");
+  const subOverlay  = $id("sub-overlay");
+  const tabES       = $id("tab-es");
+
+  function getActiveSubs() {
+    return activeLang === "es" ? subsES : (langSubs[activeLang] || []);
+  }
+
+  // Rebuild the language tabs from current langSubs keys
+  function rebuildLangTabs() {
+    const container = $id("lang-tabs-header");
+    // Remove all tabs except ES
+    container.querySelectorAll(".lang-tab:not(#tab-es)").forEach(b => b.remove());
+    Object.keys(langSubs).forEach(code => {
+      const btn = document.createElement("button");
+      btn.className = "lang-tab" + (activeLang === code ? " active" : "");
+      btn.id        = `tab-${code}`;
+      btn.textContent = (LANG_FLAGS[code] || "") + " " + code.toUpperCase();
+      btn.addEventListener("click", () => switchLang(code));
+      container.appendChild(btn);
+    });
+    tabES.classList.toggle("active", activeLang === "es");
+    // Show/hide voice select based on active lang + voice-clone setting
+    _applyVCToToolbar();
+    _updateVoiceSelectVisibility();
+  }
+
+  function parseSRT(text) {
+    if (!text || !text.trim()) return [];
+    return text.trim().split(/\n\s*\n/).map(block => {
+      const lines = block.trim().split("\n");
+      if (lines.length < 3) return null;
+      const arrow = lines[1].split(" --> ");
+      if (arrow.length < 2) return null;
+      return {
+        index:   parseInt(lines[0]) || 0,
+        startTs: arrow[0].trim(),
+        endTs:   arrow[1].trim(),
+        start:   tsToSecs(arrow[0]),
+        end:     tsToSecs(arrow[1]),
+        text:    lines.slice(2).join("\n"),
+      };
+    }).filter(Boolean);
+  }
+
+  function tsToSecs(ts) {
+    const s = ts.trim().replace(",", ".");
+    const p = s.split(":");
+    return parseInt(p[0])*3600 + parseInt(p[1])*60 + parseFloat(p[2]);
+  }
+
+  function serializeSRT(subs) {
+    if (!subs.length) return "";
+    return subs.map(s => `${s.index}\n${s.startTs} --> ${s.endTs}\n${s.text}`).join("\n\n") + "\n";
+  }
+
+  function serializeVTT(subs) {
+    if (!subs.length) return "";
+    return "WEBVTT\n\n" + subs.map(s =>
+      `${s.index}\n${s.startTs.replace(",", ".")} --> ${s.endTs.replace(",", ".")}\n${s.text}`
+    ).join("\n\n") + "\n";
+  }
+
+  function flushEdits(subs) {
+    subsPanel.querySelectorAll(".sub-text").forEach((el, i) => {
+      if (subs[i]) subs[i].text = el.innerText.trim();
+    });
+  }
+
+  function renderSubList(subs) {
+    subsPanel.innerHTML = "";
+    if (!subs.length) {
+      subsPanel.innerHTML = '<div class="subs-empty">Sin subtítulos</div>';
+      return;
+    }
+    subs.forEach((sub, i) => {
+      const item    = document.createElement("div");
+      item.className = "sub-item";
+      item.dataset.i = i;
+
+      const meta = document.createElement("div");
+      meta.className = "sub-meta";
+      meta.innerHTML = `
+        <span class="sub-num">${sub.index}</span>
+        <span class="sub-ts">${sub.startTs} → ${sub.endTs}</span>
+        <span class="sub-dot"></span>`;
+
+      const textEl = document.createElement("div");
+      textEl.className      = "sub-text";
+      textEl.contentEditable = "plaintext-only";
+      textEl.spellcheck     = false;
+      textEl.textContent    = sub.text;
+
+      textEl.addEventListener("blur",  () => {
+        subs[i].text = textEl.innerText.trim();
+        debouncedSave();
+      });
+      textEl.addEventListener("click", e => e.stopPropagation());
+
+      item.appendChild(meta);
+      item.appendChild(textEl);
+
+      item.addEventListener("click", () => {
+        subsPanel.querySelectorAll(".sub-item").forEach(el => el.classList.remove("active"));
+        item.classList.add("active");
+        editorVideo.currentTime = Math.max(0, sub.start - 0.1);
+        editorVideo.play().catch(() => {});
+        textEl.focus();
+      });
+
+      subsPanel.appendChild(item);
+    });
+  }
+
+  // ── Video sync ────────────────────────────────────────────
+  let lastPlayingIdx = -1;
+
+  function setupVideoSync() {
+    editorVideo.removeEventListener("timeupdate", onTimeUpdate);
+    editorVideo.removeEventListener("play",       onVideoPlay);
+    editorVideo.removeEventListener("pause",      onVideoPause);
+    editorVideo.removeEventListener("seeked",     onVideoSeeked);
+    editorVideo.addEventListener("timeupdate", onTimeUpdate);
+    editorVideo.addEventListener("play",       onVideoPlay);
+    editorVideo.addEventListener("pause",      onVideoPause);
+    editorVideo.addEventListener("seeked",     onVideoSeeked);
+  }
+
+  function onTimeUpdate() {
+    const t    = editorVideo.currentTime;
+    const subs = getActiveSubs();
+    const idx  = subs.findIndex(s => t >= s.start && t <= s.end);
+    const sub  = idx >= 0 ? subs[idx] : null;
+    subOverlay.textContent = sub ? sub.text : "";
+    subOverlay.classList.toggle("on", !!sub);
+
+    if (idx === lastPlayingIdx) return;
+    lastPlayingIdx = idx;
+    const items = subsPanel.querySelectorAll(".sub-item");
+    items.forEach((el, i) => el.classList.toggle("playing", i === idx));
+    if (idx >= 0 && items[idx]) items[idx].scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  function _activeAudio() {
+    return activeLang !== "es" ? (langAudio[activeLang] || null) : null;
+  }
+
+  function onVideoPlay() {
+    const a = _activeAudio();
+    if (a) { a.currentTime = editorVideo.currentTime; a.play().catch(() => {}); }
+  }
+  function onVideoPause() {
+    Object.values(langAudio).forEach(a => a.pause());
+  }
+  function onVideoSeeked() {
+    const a = _activeAudio();
+    if (a) {
+      a.currentTime = editorVideo.currentTime;
+      if (!editorVideo.paused) a.play().catch(() => {});
+    }
+  }
+
+  // ── Lang tabs ─────────────────────────────────────────────
+  tabES.addEventListener("click", () => switchLang("es"));
+
+  function switchLang(lang) {
+    if (lang === activeLang) return;
+    if (lang !== "es" && !(langSubs[lang] || []).length) return;
+    flushEdits(getActiveSubs());
+
+    // Pause all lang audio
+    Object.values(langAudio).forEach(a => a.pause());
+
+    activeLang = lang;
+    rebuildLangTabs();
+    lastPlayingIdx = -1;
+    renderSubList(getActiveSubs());
+
+    const a = _activeAudio();
+    if (a) {
+      editorVideo.muted = true;
+      a.currentTime = editorVideo.currentTime;
+      if (!editorVideo.paused) a.play().catch(() => {});
+    } else {
+      editorVideo.muted = false;
+    }
+
+    // Refresh the entire audio step (label, button text, done/active state)
+    // so the UI correctly reflects whether this language already has audio.
+    _refreshAudioStep(lang);
+  }
+
+  // ── Subtitle format tabs (SRT / VTT) — only store choice ──
+  let activeFmt = "srt";
+
+  function setFmt(fmt) {
+    activeFmt = fmt;
+    $id("fmt-tab-srt").classList.toggle("active", fmt === "srt");
+    $id("fmt-tab-vtt").classList.toggle("active", fmt === "vtt");
+  }
+
+  $id("fmt-tab-srt").addEventListener("click", () => setFmt("srt"));
+  $id("fmt-tab-vtt").addEventListener("click", () => setFmt("vtt"));
+
+  // ── Guardar todo ──────────────────────────────────────────
+  $id("export-btn").addEventListener("click", async () => {
+    if (!currentProjectId) return;
+    flushEdits(getActiveSubs());
+    await saveProject();
+    const btn = $id("export-btn");
+    btn.disabled = true;
+    btn.textContent = "Guardando…";
+    try {
+      const res = await fetch(`/api/projects/${currentProjectId}/export`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format: activeFmt }),
+      });
+      if (!res.ok) throw new Error(`Error ${res.status}`);
+      btn.textContent = "✓ Guardado";
+      setTimeout(() => { btn.disabled = false; btn.textContent = "Guardar todo"; }, 2500);
+    } catch(e) {
+      btn.disabled = false;
+      btn.textContent = "Guardar todo";
+      alert(`Error al guardar: ${e.message}`);
+    }
+  });
+
+  // ── Exportar .tyt ─────────────────────────────────────────
+  $id("tyt-btn").addEventListener("click", () => {
+    if (!currentProjectId) return;
+    Object.assign(document.createElement("a"), {
+      href: `/api/projects/${currentProjectId}/export-tyt`,
+      download: "",
+    }).click();
+  });
+
+  // ── Project name edit in editor ───────────────────────────
+  const editorNameEl = $id("editor-project-name");
+  editorNameEl.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); editorNameEl.blur(); } });
+  editorNameEl.addEventListener("blur", async () => {
+    const newName = editorNameEl.innerText.trim() || "Untitled";
+    editorNameEl.textContent = newName;
+    if (!currentProjectId) return;
+    await fetch(`/api/projects/${currentProjectId}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newName }),
+    }).catch(() => {});
+  });
+
+  // ── Back to home from editor ──────────────────────────────
+  $id("editor-back-btn").addEventListener("click", async () => {
+    await _cancelActiveTasks();
+    editorVideo.pause();
+    Object.values(langAudio).forEach(a => a.pause());
+    synthAudioEl = null;
+    editorVideo.muted = false;
+    flushEdits(getActiveSubs());
+    editorVideo.removeEventListener("timeupdate", onTimeUpdate);
+    editorVideo.removeEventListener("play",   onVideoPlay);
+    editorVideo.removeEventListener("pause",  onVideoPause);
+    editorVideo.removeEventListener("seeked", onVideoSeeked);
+    await saveProject();
+    showView("home-view");
+    loadProjects();
+  });
+
+  // ══════════════════════════════════════════════════════════
+  // STEP 1 — TRANSLATION
+  // ══════════════════════════════════════════════════════════
+  $id("translate-btn").addEventListener("click", async () => {
+    if (activeLang === "es") flushEdits(subsES);
+    const currentSRT = serializeSRT(subsES);
+
+    $id("translate-btn").classList.add("hidden");
+    $id("trans-spinner").classList.remove("hidden");
+    $id("step-translate").classList.add("active-step");
+    $id("step-translate").classList.remove("done-step");
+
+    try {
+      const targetLang = selectedTargetLang;
+      const res  = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          srt: currentSRT,
+          project_id: currentProjectId,
+          target_lang: targetLang,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) { showTransError(data.error || "Error"); return; }
+
+      transTaskId    = data.task_id;
+      transRemaining = data.estimated || null;
+      startTransCountdown();
+      startTransPolling();
+    } catch(e) { showTransError(e.message); }
+  });
+
+  function startTransCountdown() {
+    clearInterval(transCountdown);
+    function tick() {
+      if (transRemaining === null) { $id("trans-time").textContent = ""; return; }
+      $id("trans-time").textContent = `~${formatTime(Math.max(0, transRemaining))}`;
+      if (transRemaining > 0) transRemaining--;
+    }
+    tick();
+    transCountdown = setInterval(tick, 1000);
+  }
+
+  function startTransPolling() {
+    clearInterval(transTimer);
+    _activeTasks.add(transTaskId);
+    transTimer = setInterval(async () => {
+      try {
+        const d = await fetch(`/api/status/${transTaskId}`).then(r => r.json());
+        if (d.status === "done") {
+          clearInterval(transCountdown); clearInterval(transTimer);
+          _activeTasks.delete(transTaskId);
+          const code = d.target_lang || "en";
+          langSubs[code] = parseSRT(d.srt || "");
+          rebuildLangTabs();
+
+          $id("trans-spinner").classList.add("hidden");
+          $id("translate-btn").classList.remove("hidden");
+          $id("translate-btn").textContent = "✓ Listo";
+          $id("translate-btn").disabled    = true;
+          $id("step-translate").classList.remove("active-step");
+          $id("step-translate").classList.add("done-step");
+
+          activateAudioStep(code);
+          switchLang(code);
+
+          clearTimeout(translateResetTimer);
+          translateResetTimer = setTimeout(() => resetTranslateBtn(), 3000);
+
+        } else if (d.status === "error") {
+          clearInterval(transCountdown); clearInterval(transTimer);
+          _activeTasks.delete(transTaskId);
+          showTransError(d.error || "Error en la traducción.");
+        }
+      } catch(_) {}
+    }, 2000);
+  }
+
+  function resetTranslateBtn() {
+    const hasAny = Object.keys(langSubs).length > 0;
+    $id("translate-btn").disabled = false;
+    $id("translate-btn").innerHTML = `
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="5 3 19 12 5 21 5 3"/>
+      </svg>
+      Traducir`;
+    if (hasAny) {
+      $id("step-translate").classList.remove("active-step");
+      $id("step-translate").classList.add("done-step");
+    }
+  }
+
+  function showTransError(msg) {
+    clearInterval(transCountdown);
+    $id("trans-spinner").classList.add("hidden");
+    $id("translate-btn").classList.remove("hidden");
+    $id("translate-btn").disabled = false;
+    $id("step-translate").classList.remove("active-step", "done-step");
+    alert(`Error de traducción: ${msg}`);
+  }
+
+  // ── Refresh the audio step UI for a given language ──────────
+  // Call this whenever activeLang changes or audio is generated/cleared.
+  function _refreshAudioStep(lang) {
+    const PLAY_ICON = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="5 3 19 12 5 21 5 3"/></svg>`;
+
+    if (lang === "es") {
+      // ES never has a synthesized audio track
+      $id("audio-controls").classList.add("hidden");
+      $id("synth-btn").disabled = true;
+      $id("synth-btn").classList.add("ghost");
+      $id("synth-spinner").classList.add("hidden");
+      $id("dl-audio-btn").classList.add("hidden");
+      $id("step-audio").classList.remove("active-step", "done-step");
+      $id("step-audio-label").textContent = "Audio";
+      return;
+    }
+
+    const hasSubs  = (langSubs[lang] || []).length > 0;
+    const hasAudio = !!langAudio[lang];
+
+    $id("step-audio-label").textContent = `Audio ${lang.toUpperCase()}`;
+
+    if (!hasSubs) {
+      $id("audio-controls").classList.add("hidden");
+      $id("synth-btn").disabled = true;
+      $id("synth-btn").classList.add("ghost");
+      $id("dl-audio-btn").classList.add("hidden");
+      $id("step-audio").classList.remove("active-step", "done-step");
+      return;
+    }
+
+    // Has subtitles → controls are available
+    $id("synth-spinner").classList.add("hidden");
+    $id("synth-btn").classList.remove("hidden", "ghost");
+    $id("audio-controls").classList.remove("hidden");
+    _applyVCToToolbar();
+    _updateVoiceSelectVisibility();
+    clearTimeout(synthResetTimer);
+
+    if (hasAudio) {
+      $id("synth-btn").disabled = false;
+      $id("synth-btn").innerHTML = `${PLAY_ICON} Regenerar`;
+      $id("dl-audio-btn").classList.remove("hidden");
+      $id("step-audio").classList.remove("active-step");
+      $id("step-audio").classList.add("done-step");
+    } else {
+      $id("synth-btn").disabled = false;
+      $id("synth-btn").innerHTML = `${PLAY_ICON} Generar`;
+      $id("dl-audio-btn").classList.add("hidden");
+      $id("step-audio").classList.add("active-step");
+      $id("step-audio").classList.remove("done-step");
+    }
+  }
+
+  function activateAudioStep(lang) {
+    // activateAudioStep is called after a translation finishes.
+    // Delegate to _refreshAudioStep which has the full logic.
+    _refreshAudioStep(lang || activeLang || "en");
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // STEP 2 — AUDIO SYNTHESIS
+  // ══════════════════════════════════════════════════════════
+  $id("synth-btn").addEventListener("click", async () => {
+    // Stop and discard any existing audio for the current target lang
+    const _prevCode = activeLang !== "es" ? activeLang : "en";
+    if (langAudio[_prevCode]) {
+      langAudio[_prevCode].pause();
+      langAudio[_prevCode].src = "";
+      delete langAudio[_prevCode];
+    }
+    synthAudioEl = null;
+    editorVideo.muted = false;
+    clearTimeout(synthResetTimer);
+
+    const synthLang    = activeLang !== "es" ? activeLang : "en";
+    const synthSubs    = langSubs[synthLang] || [];
+    flushEdits(synthSubs);
+    const srtOut       = serializeSRT(synthSubs);
+    const avatarId     = $id("avatar-select") ? $id("avatar-select").value : "";
+    const useClone     = !!avatarId;
+    const voice        = useClone ? "clone" : $id("voice-select").value;
+
+    $id("synth-btn").classList.add("hidden");
+    $id("dl-audio-btn").classList.add("hidden");
+    $id("synth-spinner").classList.remove("hidden");
+    $id("step-audio").classList.add("active-step");
+    _setSynthStatus(avatarId ? "Usando avatar…" : "Iniciando…", 0);
+
+    try {
+      const body = {
+        srt: srtOut, voice, original_name: originalName,
+        project_id: currentProjectId,
+        use_voice_clone: useClone,
+        target_lang: synthLang,
+      };
+      if (avatarId) body.avatar_id = avatarId;
+      const res  = await fetch("/api/synthesize", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) { showSynthError(data.error || "Error"); return; }
+
+      synthTaskId    = data.task_id;
+      synthRemaining = data.estimated || null;
+      startSynthCountdown();
+      startSynthPolling();
+    } catch(e) { showSynthError(e.message); }
+  });
+
+  function startSynthCountdown() {
+    clearInterval(synthCountdown);
+    function tick() {
+      if (synthRemaining === null) { $id("synth-time").textContent = ""; return; }
+      $id("synth-time").textContent = `~${formatTime(Math.max(0, synthRemaining))}`;
+      if (synthRemaining > 0) synthRemaining--;
+    }
+    tick();
+    synthCountdown = setInterval(tick, 1000);
+  }
+
+  function _setSynthStatus(text, pct) {
+    $id("synth-status-text").textContent = text;
+    if (pct !== undefined) $id("synth-bar-fill").style.width = pct + "%";
+  }
+
+  function startSynthPolling() {
+    clearInterval(synthTimer);
+    _activeTasks.add(synthTaskId);
+    synthTimer = setInterval(async () => {
+      try {
+        const d = await fetch(`/api/status/${synthTaskId}`).then(r => r.json());
+        if (d.status === "synthesizing") {
+          if (d.progress) {
+            const m = d.progress.match(/(\d+)\/(\d+)/);
+            if (m) {
+              const [,cur,tot] = m;
+              clearInterval(synthCountdown);
+              $id("synth-time").textContent = "";
+              _setSynthStatus(`Segmento ${cur}/${tot}`, (cur/tot)*100);
+            } else {
+              _setSynthStatus(d.progress);
+            }
+          } else {
+            _setSynthStatus("Generando audio…");
+          }
+        }
+        if (d.status === "done") {
+          clearInterval(synthCountdown); clearInterval(synthTimer);
+          _activeTasks.delete(synthTaskId);
+          _setSynthStatus("✓ Audio listo", 100);
+
+          const doneCode = d.target_lang || activeLang || "en";
+          const newAudio = new Audio(`/api/audio/${synthTaskId}`);
+          newAudio.preload = "auto";
+          langAudio[doneCode] = newAudio;
+          synthAudioEl = newAudio;  // keep alias for compat
+
+          if (activeLang === doneCode) {
+            editorVideo.muted = true;
+            newAudio.currentTime = editorVideo.currentTime;
+            if (!editorVideo.paused) newAudio.play().catch(() => {});
+          }
+
+          // Show "✓ Listo" briefly, then settle into the correct state
+          // for the language that was just generated.
+          $id("synth-spinner").classList.add("hidden");
+          $id("synth-btn").classList.remove("hidden");
+          $id("synth-btn").disabled    = true;
+          $id("synth-btn").textContent = "✓ Listo";
+          $id("step-audio").classList.remove("active-step");
+          $id("step-audio").classList.add("done-step");
+          $id("dl-audio-btn").classList.remove("hidden");
+
+          clearTimeout(synthResetTimer);
+          synthResetTimer = setTimeout(() => {
+            // Only refresh if user hasn't switched to another lang in the meantime
+            if (activeLang === doneCode) _refreshAudioStep(doneCode);
+          }, 3000);
+
+        } else if (d.status === "error") {
+          clearInterval(synthCountdown); clearInterval(synthTimer);
+          _activeTasks.delete(synthTaskId);
+          showSynthError(d.error || "Error en la síntesis.");
+        }
+      } catch(_) {}
+    }, 2000);
+  }
+
+  function resetSynthBtn() {
+    // _refreshAudioStep now owns button state; this is kept only as a fallback.
+    _refreshAudioStep(activeLang);
+  }
+
+  function showSynthError(msg) {
+    clearInterval(synthCountdown);
+    $id("synth-spinner").classList.add("hidden");
+    $id("synth-btn").classList.remove("hidden");
+    $id("synth-btn").disabled = false;
+    $id("step-audio").classList.remove("active-step", "done-step");
+    alert(`Error de síntesis: ${msg}`);
+  }
+
+  $id("dl-audio-btn").addEventListener("click", () => {
+    const dlLang = activeLang !== "es" ? activeLang : "en";
+    // Prefer the saved project audio for the active language (always correct).
+    // Fall back to task audio only for unsaved sessions without a project.
+    const href = currentProjectId
+      ? `/api/projects/${currentProjectId}/audio/${dlLang}`
+      : synthTaskId ? `/api/audio/${synthTaskId}` : null;
+    if (!href) return;
+    Object.assign(document.createElement("a"), {
+      href,
+      download: `${originalName || "audio"}_${dlLang}.mp3`,
+    }).click();
+  });
+
+  // ══════════════════════════════════════════════════════════
+  // AVATARS
+  // ══════════════════════════════════════════════════════════
+  let _avatarList = [];
+
+  // Home nav tabs
+  $id("nav-projects").addEventListener("click", () => {
+    $id("nav-projects").classList.add("active");
+    $id("nav-avatars").classList.remove("active");
+    $id("projects-section").classList.remove("hidden");
+    $id("avatars-section").classList.add("hidden");
+  });
+  $id("nav-avatars").addEventListener("click", () => {
+    $id("nav-avatars").classList.add("active");
+    $id("nav-projects").classList.remove("active");
+    $id("projects-section").classList.add("hidden");
+    $id("avatars-section").classList.remove("hidden");
+    loadAvatars();
+  });
+
+  async function loadAvatars() {
+    const avatars = await fetch("/api/avatars").then(r => r.json()).catch(() => []);
+    _avatarList = Array.isArray(avatars) ? avatars : [];
+    renderAvatarGrid(_avatarList);
+    populateAvatarSelect(_avatarList);
+  }
+
+  function renderAvatarGrid(avatars) {
+    const grid = $id("avatars-grid");
+    grid.innerHTML = "";
+
+    // "Create" card
+    const createCard = document.createElement("div");
+    createCard.className = "avatar-create-card";
+    createCard.id = "avatar-create-trigger";
+    createCard.innerHTML = `<div class="avatar-create-icon">＋</div><span>Nuevo avatar</span>`;
+    createCard.addEventListener("click", showAvatarForm);
+    grid.appendChild(createCard);
+
+    // Avatar form (hidden initially)
+    const formCard = document.createElement("div");
+    formCard.className = "avatar-form-card hidden";
+    formCard.id = "avatar-form-card";
+    formCard.innerHTML = `
+      <label>Nombre del avatar</label>
+      <input type="text" id="av-name-input" placeholder="Ej: Juan Pérez" maxlength="40">
+      <label>Foto (opcional)</label>
+      <label class="avatar-file-btn" for="av-photo-input">Elegir foto…</label>
+      <input type="file" id="av-photo-input" accept="image/*" class="hidden">
+      <label>Videos de referencia (1–3, primeros 10 s de cada uno)</label>
+      <label class="avatar-file-btn" for="av-videos-input">Elegir videos…</label>
+      <input type="file" id="av-videos-input" accept="video/*,audio/*" multiple class="hidden">
+      <div id="av-videos-list" style="font-size:11px;color:var(--text-dim)"></div>
+      <div class="avatar-form-actions">
+        <button class="btn-ghost" id="av-cancel-btn" style="font-size:12px;padding:5px 10px">Cancelar</button>
+        <button class="step-btn" id="av-create-btn" style="font-size:12px;padding:5px 12px">Crear y entrenar</button>
+      </div>`;
+    grid.appendChild(formCard);
+
+    // Avatar cards
+    avatars.forEach(av => {
+      const card = document.createElement("div");
+      card.className = "avatar-card";
+      card.id = `av-card-${av.id}`;
+      const photoSrc    = av.has_photo ? `/api/avatars/${av.id}/photo?t=${Date.now()}` : null;
+      const statusLabel = {ready:"Listo", training:"Entrenando…", error:"Error", pending:"Pendiente"}[av.status] || av.status;
+      card.innerHTML = `
+        <div style="position:absolute;top:6px;right:6px;display:flex;gap:4px">
+          <button class="avatar-del-btn" data-id="${av.id}" title="Editar" style="font-size:14px;padding:1px 5px" data-action="edit">✏️</button>
+          <button class="avatar-del-btn" data-id="${av.id}" title="Eliminar" data-action="delete">×</button>
+        </div>
+        <div class="avatar-photo-wrap">
+          ${photoSrc ? `<img src="${photoSrc}" alt="">` : `<span class="avatar-photo-placeholder">🎤</span>`}
+        </div>
+        <div class="avatar-name">${escHtml(av.name)}</div>
+        <span class="avatar-status-badge ${av.status}">${statusLabel}</span>
+        ${av.status === "pending" ? `<button class="step-btn" style="font-size:11px;padding:4px 10px" data-train="${av.id}">Entrenar</button>` : ""}
+        ${av.status === "error"   ? `<small style="color:var(--text-dim);font-size:10px;text-align:center">${escHtml(av.error||"")}</small>` : ""}`;
+
+      // Delete
+      card.querySelector("[data-action='delete']").addEventListener("click", async () => {
+        if (!confirm(`¿Eliminar avatar "${av.name}"?`)) return;
+        await fetch(`/api/avatars/${av.id}`, { method: "DELETE" });
+        loadAvatars();
+      });
+      // Edit
+      card.querySelector("[data-action='edit']").addEventListener("click", () => showAvatarEdit(av, card));
+      // Train
+      const trainBtn = card.querySelector("[data-train]");
+      if (trainBtn) trainBtn.addEventListener("click", () => startAvatarTraining(av.id));
+      grid.appendChild(card);
+    });
+
+    // Wire form events after DOM insertion
+    $id("av-photo-input").addEventListener("change", e => {
+      const f = e.target.files[0];
+      grid.querySelector("label[for=av-photo-input]").textContent = f ? f.name : "Elegir foto…";
+    });
+    $id("av-videos-input").addEventListener("change", e => {
+      const files = [...e.target.files].slice(0, 3);
+      $id("av-videos-list").textContent = files.map(f => f.name).join(", ");
+    });
+    $id("av-cancel-btn").addEventListener("click", hideAvatarForm);
+    $id("av-create-btn").addEventListener("click", submitAvatarForm);
+  }
+
+  // ── Avatar edit (inline card replacement) ────────────────
+  function showAvatarEdit(av, originalCard) {
+    const editCard = document.createElement("div");
+    editCard.className = "avatar-edit-card";
+    editCard.id = `av-edit-${av.id}`;
+
+    // Build existing video rows (stored paths)
+    const videos = av._videos || [];   // may not be in API response; handled below
+    const videoRowsHTML = videos.map((vpath, i) => {
+      const fname = vpath.split(/[\\/]/).pop();
+      return `<div class="avatar-video-item" data-path="${escHtml(vpath)}">
+        <span title="${escHtml(vpath)}">${escHtml(fname)}</span>
+        <button class="avatar-video-rm" title="Quitar">×</button>
+      </div>`;
+    }).join("");
+
+    editCard.innerHTML = `
+      <label>Nombre</label>
+      <input type="text" class="av-edit-name" value="${escHtml(av.name)}" maxlength="40">
+      <label>Foto (opcional)</label>
+      <label class="avatar-file-btn" for="av-edit-photo-${av.id}">Cambiar foto…</label>
+      <input type="file" id="av-edit-photo-${av.id}" accept="image/*" class="hidden">
+      <label>Videos de referencia</label>
+      <div class="avatar-video-list av-edit-video-list">${videoRowsHTML || '<span style="font-size:11px;color:var(--text-dim)">Cargando…</span>'}</div>
+      <label class="avatar-file-btn" for="av-edit-videos-${av.id}">Agregar videos…</label>
+      <input type="file" id="av-edit-videos-${av.id}" accept="video/*,audio/*" multiple class="hidden">
+      <div class="avatar-edit-actions">
+        <button class="btn-ghost" style="font-size:12px;padding:0 10px;height:28px" data-cancel>Cancelar</button>
+        <button class="btn-ghost" style="font-size:12px;padding:0 10px;height:28px" data-save>Guardar</button>
+        <button class="btn-retrain" data-retrain>🔄 Re-entrenar</button>
+      </div>`;
+
+    // Fetch actual video list from backend
+    fetch(`/api/avatars/${av.id}`).then(r => r.json()).catch(() => null).then(data => {
+      if (!data) return;
+      const vlist = editCard.querySelector(".av-edit-video-list");
+      const vpaths = data.videos || [];
+      vlist.innerHTML = vpaths.length
+        ? vpaths.map(vpath => {
+            const fname = vpath.split(/[\\/]/).pop();
+            return `<div class="avatar-video-item" data-path="${escHtml(vpath)}">
+              <span title="${escHtml(vpath)}">${escHtml(fname)}</span>
+              <button class="avatar-video-rm" title="Quitar">×</button>
+            </div>`;
+          }).join("")
+        : `<span style="font-size:11px;color:var(--text-dim)">Sin videos</span>`;
+      wireVideoRmBtns(vlist);
+    });
+
+    function wireVideoRmBtns(container) {
+      container.querySelectorAll(".avatar-video-rm").forEach(btn => {
+        btn.addEventListener("click", () => btn.closest(".avatar-video-item").remove());
+      });
+    }
+    wireVideoRmBtns(editCard.querySelector(".av-edit-video-list"));
+
+    // Cancel
+    editCard.querySelector("[data-cancel]").addEventListener("click", () => {
+      editCard.replaceWith(originalCard);
+    });
+
+    // Save
+    editCard.querySelector("[data-save]").addEventListener("click", () =>
+      submitAvatarEdit(av.id, editCard, false));
+
+    // Re-train
+    editCard.querySelector("[data-retrain]").addEventListener("click", () =>
+      submitAvatarEdit(av.id, editCard, true));
+
+    originalCard.replaceWith(editCard);
+  }
+
+  async function submitAvatarEdit(aid, editCard, doRetrain) {
+    const btn = editCard.querySelector(doRetrain ? "[data-retrain]" : "[data-save]");
+    btn.disabled = true;
+    btn.textContent = doRetrain ? "Guardando…" : "Guardando…";
+
+    const fd = new FormData();
+    fd.append("name", editCard.querySelector(".av-edit-name").value.trim());
+
+    // Photo
+    const photoInput = editCard.querySelector("input[type=file][id^='av-edit-photo']");
+    if (photoInput && photoInput.files[0]) fd.append("photo", photoInput.files[0]);
+
+    // Remove videos
+    editCard.querySelectorAll(".avatar-video-item[data-path]").forEach(el => {
+      // items still present = NOT removed; we need to find REMOVED ones
+      // Actually we track which ones remain, then compute removes differently:
+    });
+    // Collect remaining paths
+    const remainingPaths = new Set(
+      [...editCard.querySelectorAll(".avatar-video-item[data-path]")].map(el => el.dataset.path)
+    );
+    // We don't have original list here — we sent the full list from backend via fetch
+    // The removed ones are those NOT in remainingPaths; the backend will handle them
+    // We'll send remaining_videos list and let backend diff:
+    remainingPaths.forEach(p => fd.append("keep_video", p));
+
+    // New videos
+    const vidInput = editCard.querySelector("input[type=file][id^='av-edit-videos']");
+    if (vidInput) [...vidInput.files].slice(0, 3).forEach(f => fd.append("videos", f));
+
+    try {
+      const res  = await fetch(`/api/avatars/${aid}`, { method: "PUT", body: fd });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || "Error");
+
+      if (doRetrain && data.status === "pending") {
+        await loadAvatars();
+        startAvatarTraining(aid);
+      } else {
+        await loadAvatars();
+      }
+    } catch(e) {
+      alert("Error: " + e.message);
+      btn.disabled = false;
+      btn.textContent = doRetrain ? "🔄 Re-entrenar" : "Guardar";
+    }
+  }
+
+  function showAvatarForm() {
+    $id("avatar-create-trigger").classList.add("hidden");
+    $id("avatar-form-card").classList.remove("hidden");
+    $id("av-name-input").focus();
+  }
+
+  function hideAvatarForm() {
+    $id("avatar-create-trigger").classList.remove("hidden");
+    $id("avatar-form-card").classList.add("hidden");
+  }
+
+  async function submitAvatarForm() {
+    const name = $id("av-name-input").value.trim();
+    if (!name) { alert("El nombre es requerido."); return; }
+    const photos  = $id("av-photo-input").files;
+    const videos  = $id("av-videos-input").files;
+    if (!videos || videos.length === 0) { alert("Se requiere al menos un video."); return; }
+
+    const fd = new FormData();
+    fd.append("name", name);
+    if (photos[0]) fd.append("photo", photos[0]);
+    [...videos].slice(0, 3).forEach(v => fd.append("videos", v));
+
+    $id("av-create-btn").disabled = true;
+    $id("av-create-btn").textContent = "Creando…";
+    try {
+      const res  = await fetch("/api/avatars", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || "Error");
+      hideAvatarForm();
+      await loadAvatars();
+      // Auto-start training
+      startAvatarTraining(data.id);
+    } catch(e) {
+      alert("Error: " + e.message);
+      $id("av-create-btn").disabled = false;
+      $id("av-create-btn").textContent = "Crear y entrenar";
+    }
+  }
+
+  async function startAvatarTraining(aid) {
+    const res  = await fetch(`/api/avatars/${aid}/train`, { method: "POST" }).catch(() => null);
+    if (!res || !res.ok) { alert("Error iniciando entrenamiento."); return; }
+    const data = await res.json();
+    // Poll until done
+    const tid = data.task_id;
+    const card = $id("avatars-grid")?.querySelector(`[data-train="${aid}"]`)?.closest(".avatar-card");
+    if (card) {
+      const badge = card.querySelector(".avatar-status-badge");
+      if (badge) { badge.textContent = "Entrenando…"; badge.className = "avatar-status-badge training"; }
+    }
+    const poll = setInterval(async () => {
+      const d = await fetch(`/api/status/${tid}`).then(r => r.json()).catch(() => ({}));
+      if (d.status === "done" || d.status === "error") {
+        clearInterval(poll);
+        loadAvatars();
+        populateAvatarSelect(_avatarList);
+      }
+    }, 3000);
+  }
+
+  function populateAvatarSelect(avatars) {
+    const sel   = $id("avatar-select");
+    if (!sel) return;
+    const prev  = sel.value;
+    const ready = (avatars || []).filter(a => a.status === "ready");
+
+    sel.innerHTML = "";
+    // "Sin avatar" option only when there are 0 or 1 ready avatars
+    if (ready.length <= 1) {
+      const noOpt = document.createElement("option");
+      noOpt.value = "";
+      noOpt.textContent = "Sin avatar";
+      sel.appendChild(noOpt);
+    }
+    ready.forEach(a => {
+      const opt = document.createElement("option");
+      opt.value = a.id;
+      opt.textContent = a.name;
+      sel.appendChild(opt);
+    });
+
+    // Pre-select: restore previous or auto-select first avatar
+    if (prev && ready.some(a => a.id === prev)) {
+      sel.value = prev;
+    } else if (ready.length > 0) {
+      sel.value = ready[0].id;   // always pre-select first
+    }
+
+    _updateAudioSourceControls();
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // CUSTOM LANGUAGE DROPDOWN
+  // ══════════════════════════════════════════════════════════
+  function initTargetLangDropdown() {
+    const opts = $id("target-lang-opts");
+    opts.innerHTML = "";
+    Object.entries(LANG_NAMES).forEach(([code, name]) => {
+      const flag = LANG_FLAGS[code] || "";
+      const btn  = document.createElement("button");
+      btn.className   = "custom-lang-opt" + (code === selectedTargetLang ? " selected" : "");
+      btn.dataset.lang = code;
+      btn.type        = "button";
+      btn.innerHTML   = `<span class="custom-lang-flag">${flag}</span>
+                         <span class="custom-lang-label">${code.toUpperCase()} — ${name}</span>`;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        selectedTargetLang = code;
+        $id("target-lang-flag").textContent = flag;
+        $id("target-lang-code").textContent = code.toUpperCase();
+        opts.querySelectorAll(".custom-lang-opt").forEach(b => b.classList.toggle("selected", b.dataset.lang === code));
+        opts.classList.remove("open");
+      });
+      opts.appendChild(btn);
+    });
+  }
+
+  $id("target-lang-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    $id("target-lang-opts").classList.toggle("open");
+  });
+
+  document.addEventListener("click", () => {
+    $id("target-lang-opts").classList.remove("open");
+  });
+
+  initTargetLangDropdown();
+
+  // ══════════════════════════════════════════════════════════
+  // QUEUE-ALL MODAL
+  // ══════════════════════════════════════════════════════════
+  let queueRunning = false;
+
+  function buildQueueGrid() {
+    const grid = $id("queue-lang-grid");
+    grid.innerHTML = "";
+    Object.entries(LANG_NAMES).forEach(([code, name]) => {
+      const flag = LANG_FLAGS[code] || "";
+      const item = document.createElement("div");
+      item.className   = "queue-lang-item checked";
+      item.dataset.lang = code;
+      item.innerHTML = `
+        <span class="q-flag">${flag}</span>
+        <div style="flex:1;min-width:0">
+          <div class="q-code">${code.toUpperCase()}</div>
+          <div class="q-name">${name}</div>
+        </div>
+        <div class="q-check"></div>`;
+      item.addEventListener("click", () => {
+        item.classList.toggle("checked");
+      });
+      grid.appendChild(item);
+    });
+  }
+
+  function openQueueModal() {
+    if (!subsES.length) { alert("Primero transcribe un video."); return; }
+    buildQueueGrid();
+    $id("queue-progress").classList.add("hidden");
+    $id("queue-result-list").innerHTML = "";
+    $id("queue-status-line").textContent = "";
+    $id("queue-start-btn").disabled = false;
+    $id("queue-start-btn").textContent = "▶ Iniciar cola";
+    $id("queue-modal").classList.remove("hidden");
+  }
+
+  $id("queue-all-btn").addEventListener("click", openQueueModal);
+  $id("queue-modal-close").addEventListener("click", () => {
+    if (queueRunning) return;
+    $id("queue-modal").classList.add("hidden");
+  });
+  $id("queue-modal").addEventListener("click", (e) => {
+    if (e.target === $id("queue-modal") && !queueRunning)
+      $id("queue-modal").classList.add("hidden");
+  });
+
+  $id("queue-select-all").addEventListener("click", () => {
+    $id("queue-lang-grid").querySelectorAll(".queue-lang-item").forEach(el => el.classList.add("checked"));
+  });
+  $id("queue-deselect-all").addEventListener("click", () => {
+    $id("queue-lang-grid").querySelectorAll(".queue-lang-item").forEach(el => el.classList.remove("checked"));
+  });
+
+  $id("queue-start-btn").addEventListener("click", async () => {
+    const selected = [...$id("queue-lang-grid").querySelectorAll(".queue-lang-item.checked")]
+                       .map(el => el.dataset.lang);
+    if (!selected.length) { alert("Selecciona al menos un idioma."); return; }
+    queueRunning = true;
+    $id("queue-start-btn").disabled = true;
+    $id("queue-start-btn").textContent = "Procesando…";
+    $id("queue-progress").classList.remove("hidden");
+    $id("queue-result-list").innerHTML = "";
+    await runQueueAll(selected);
+    queueRunning = false;
+    $id("queue-start-btn").disabled = false;
+    $id("queue-start-btn").textContent = "✓ Completado";
+  });
+
+  async function _pollUntilDone(tid) {
+    return new Promise((resolve) => {
+      const t = setInterval(async () => {
+        try {
+          const d = await fetch(`/api/status/${tid}`).then(r => r.json());
+          if (d.status === "done")   { clearInterval(t); resolve({ ok: true,  data: d }); }
+          if (d.status === "error")  { clearInterval(t); resolve({ ok: false, error: d.error }); }
+          if (d.status === "cancelled") { clearInterval(t); resolve({ ok: false, error: "cancelled" }); }
+        } catch(_) {}
+      }, 2000);
+    });
+  }
+
+  function _addQueueResult(lang, state, msg) {
+    const flag = LANG_FLAGS[lang] || "";
+    const el   = document.createElement("div");
+    el.className = "queue-result-item";
+    el.id = `qres-${lang}`;
+    el.innerHTML = `
+      <span class="q-res-flag">${flag}</span>
+      <span class="q-res-code">${lang.toUpperCase()}</span>
+      <span class="q-res-msg ${state}">${msg}</span>`;
+    $id("queue-result-list").appendChild(el);
+    return el;
+  }
+
+  function _updateQueueResult(lang, state, msg) {
+    const el = $id(`qres-${lang}`);
+    if (el) el.querySelector(".q-res-msg").className = `q-res-msg ${state}`;
+    if (el) el.querySelector(".q-res-msg").textContent = msg;
+  }
+
+  async function runQueueAll(langs) {
+    if (activeLang === "es") flushEdits(subsES);
+    const srcSRT  = serializeSRT(subsES);
+    const voice    = $id("voice-select").value;
+    const avatarId = $id("avatar-select") ? $id("avatar-select").value : "";
+    const useClone = !!avatarId;
+
+    for (const lang of langs) {
+      $id("queue-status-line").textContent = `Traduciendo ${lang.toUpperCase()}…`;
+      _addQueueResult(lang, "q-res-working", "Traduciendo…");
+
+      // ── Step 1: Translate ──
+      let transRes;
+      try {
+        transRes = await fetch("/api/translate", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ srt: srcSRT, project_id: currentProjectId, target_lang: lang }),
+        }).then(r => r.json());
+      } catch(e) {
+        _updateQueueResult(lang, "q-res-error", "Error de red"); continue;
+      }
+      if (transRes.error) { _updateQueueResult(lang, "q-res-error", transRes.error); continue; }
+
+      const transResult = await _pollUntilDone(transRes.task_id);
+      if (!transResult.ok) {
+        _updateQueueResult(lang, "q-res-error", "Traducción fallida"); continue;
+      }
+      langSubs[lang] = parseSRT(transResult.data.srt || "");
+      rebuildLangTabs();
+      _updateQueueResult(lang, "q-res-working", "Generando audio…");
+      $id("queue-status-line").textContent = `Generando audio ${lang.toUpperCase()}…`;
+
+      // ── Step 2: Synthesize ──
+      const subs   = langSubs[lang];
+      const srtOut = serializeSRT(subs);
+      let synthRes;
+      try {
+        const body = {
+          srt: srtOut, voice: useClone ? "clone" : voice,
+          original_name: originalName,
+          project_id: currentProjectId,
+          use_voice_clone: useClone,
+          target_lang: lang,
+        };
+        if (avatarId) body.avatar_id = avatarId;
+        synthRes = await fetch("/api/synthesize", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }).then(r => r.json());
+      } catch(e) {
+        _updateQueueResult(lang, "q-res-error", "Traducción OK · audio falló"); continue;
+      }
+      if (synthRes.error) {
+        _updateQueueResult(lang, "q-res-error", `Trad. OK · ${synthRes.error}`); continue;
+      }
+
+      const synthResult = await _pollUntilDone(synthRes.task_id);
+      if (!synthResult.ok) {
+        _updateQueueResult(lang, "q-res-error", "Traducción OK · audio falló"); continue;
+      }
+      const newAudio = new Audio(`/api/audio/${synthRes.task_id}`);
+      newAudio.preload = "auto";
+      langAudio[lang] = newAudio;
+      _updateQueueResult(lang, "q-res-done", "✓ Listo");
+    }
+
+    $id("queue-status-line").textContent = "Cola finalizada.";
+    rebuildLangTabs();
+    _refreshAudioStep(activeLang);
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // INIT
+  // ══════════════════════════════════════════════════════════
+  async function init() {
+    await fetchAppSettings();   // populate appSettings before any editor opens
+    loadProjects();
+    loadAvatars();
+  }
+  init();
+  </script>
+</body>
+</html>
