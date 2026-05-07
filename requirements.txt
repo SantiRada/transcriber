@@ -1,0 +1,8 @@
+flask
+openai-whisper
+groq
+edge-tts
+pydub
+pystray
+Pillow
+chatterbox-tts
