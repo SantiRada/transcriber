@@ -1,0 +1,12 @@
+flask
+openai-whisper
+groq
+edge-tts
+pydub
+pystray
+Pillow
+# optional — voice cloning (large download, requires compatible GPU/CPU)
+# chatterbox-tts
+
+# dev / build only
+# pyinstaller
