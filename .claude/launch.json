@@ -1,0 +1,29 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "portfolio",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "5050", "--directory", "portfolio"],
+      "port": 5050
+    },
+    {
+      "name": "transcriber",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "app.py"],
+      "port": 5000
+    },
+    {
+      "name": "transcriber-dev5051",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-c", "import app; app.app.run(host='127.0.0.1', port=5051)"],
+      "port": 5051
+    },
+    {
+      "name": "landing",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8090", "--directory", "landing"],
+      "port": 8090
+    }
+  ]
+}

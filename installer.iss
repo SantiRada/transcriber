@@ -1,14 +1,14 @@
-; Transcriber — Inno Setup installer script
+; Vela Studio — Inno Setup installer script
 ; Compile with: iscc installer.iss
 ; Requires: Inno Setup 6+ (https://jrsoftware.org/isinfo.php)
-; Run compilar.bat first to generate dist\Transcriber\
+; Run compilar.bat first to generate dist\VelaStudio\
 
-#define AppName      "Transcriber"
+#define AppName      "Vela Studio"
 #define AppVersion   "1.0"
 #define AppPublisher "T&T"
 #define AppURL       "http://localhost:5000"
-#define AppExeName   "Transcriber.exe"
-#define DistDir      "dist\Transcriber"
+#define AppExeName   "VelaStudio.exe"
+#define DistDir      "dist\VelaStudio"
 
 [Setup]
 AppId={{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}
@@ -18,7 +18,7 @@ AppPublisherURL={#AppURL}
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 OutputDir=dist
-OutputBaseFilename=Transcriber_Installer
+OutputBaseFilename=VelaStudio_Installer
 SetupIconFile=logo.ico
 Compression=lzma2
 SolidCompression=yes

@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vela Studio — Doblaje de video con IA, 100% local</title>
+<meta name="description" content="Transcribí, traducí y doblá tus videos con IA. Whisper, Groq y voces neuronales, todo en tu computadora, sin suscripciones.">
+<link rel="icon" href="images/logo.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@160..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+<!-- ── Header ─────────────────────────────────────────────────────────── -->
+<header class="site-header" id="site-header">
+  <div class="header-inner">
+    <a class="brand" href="#inicio" data-scroll>
+      <img src="images/logo.png" alt="">
+      <span class="wordmark"><span class="w-accent">Vela</span> <span class="w-text">Studio</span></span>
+    </a>
+
+    <nav class="main-nav" id="main-nav">
+      <a href="#transcripcion" data-scroll>Transcripción</a>
+      <a href="#doblaje" data-scroll>Doblaje</a>
+      <a href="#editor" data-scroll>Editor</a>
+      <a href="#descargar" data-scroll>Descargas</a>
+    </nav>
+
+    <div class="header-actions">
+      <button class="btn btn-primary btn-download" data-download>
+        <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 14.5v1a1.5 1.5 0 001.5 1.5h9a1.5 1.5 0 001.5-1.5v-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Descargar
+      </button>
+      <button class="nav-toggle" id="nav-toggle" aria-label="Abrir menú" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+
+  <!-- ── Hero ───────────────────────────────────────────────────────── -->
+  <section class="hero" id="inicio">
+    <div class="hero-bg" aria-hidden="true">
+      <div class="hero-bg-img"></div>
+      <div class="hero-bg-glow"></div>
+    </div>
+
+    <div class="hero-inner reveal">
+      <a class="hero-badge" href="#descargar" data-scroll>
+        <span class="dot"></span> Vela Studio 1.0 ya disponible
+        <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.5 5l5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+
+      <h1>Doblaje de video con IA.<br>Como si lo hiciera un humano.</h1>
+
+      <p class="hero-sub">
+        Transcribí, traducí a más de una decena de idiomas y doblá tus videos con voces
+        neuronales — todo en tu computadora, sin subir nada a la nube ni pagar suscripciones.
+      </p>
+
+      <div class="hero-actions">
+        <button class="btn btn-primary btn-lg" data-download>
+          <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 14.5v1a1.5 1.5 0 001.5 1.5h9a1.5 1.5 0 001.5-1.5v-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Descargar para Windows
+        </button>
+        <a class="btn btn-ghost btn-lg" href="#transcripcion" data-scroll>
+          Ver cómo funciona
+          <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 8l5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+
+      <p class="hero-note">Gratis y de código abierto · Windows 10/11 · Sin cuenta</p>
+    </div>
+
+    <div class="tech-strip reveal">
+      <span class="tech-strip-label">Con tecnología de</span>
+      <ul class="tech-strip-list">
+        <li>Whisper</li>
+        <li>Groq</li>
+        <li>Edge&nbsp;TTS</li>
+        <li>ChatterboxTTS</li>
+        <li>Demucs</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ── Feature A: Transcripción y traducción ─────────────────────── -->
+  <section class="feature" id="transcripcion">
+    <div class="feature-inner">
+      <div class="feature-badges reveal">
+        <div class="feature-badge">
+          <span class="feature-badge-icon">
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="7" y="2.5" width="6" height="10" rx="3" stroke="currentColor" stroke-width="1.4"/><path d="M4 9.5a6 6 0 0012 0M10 15.5v2.2M7 17.7h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </span>
+          <strong>Reconocimiento preciso</strong>
+          <span>Whisper transcribe con precisión profesional, incluso con ruido de fondo.</span>
+        </div>
+        <div class="feature-badge">
+          <span class="feature-badge-icon">
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 10h15M10 2.5c2 2.2 3 4.9 3 7.5s-1 5.3-3 7.5c-2-2.2-3-4.9-3-7.5s1-5.3 3-7.5z" stroke="currentColor" stroke-width="1.4"/></svg>
+          </span>
+          <strong>+13 idiomas</strong>
+          <span>Traducción con Groq, con tono y expresiones adaptadas a cada idioma.</span>
+        </div>
+        <div class="feature-badge">
+          <span class="feature-badge-icon">
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 6.5l7-4 7 4-7 4-7-4z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M3 6.5v7l7 4 7-4v-7" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          </span>
+          <strong>Detección automática</strong>
+          <span>Vela detecta el idioma original del video sin configuración manual.</span>
+        </div>
+      </div>
+
+      <div class="feature-content">
+        <div class="feature-copy reveal">
+          <span class="eyebrow"><span class="eyebrow-dot"></span> Transcripción y traducción</span>
+          <h2>Del video en bruto al<br>guion perfecto</h2>
+          <p>
+            Subís tu video y Whisper genera los subtítulos automáticamente. Elegís el idioma
+            destino y Groq traduce cada línea respetando el tiempo disponible en pantalla,
+            nombres propios y el registro del original.
+          </p>
+          <a class="feature-link" href="#doblaje" data-scroll>
+            Descubrí el doblaje
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 10h12m0 0l-4.5-4.5M16 10l-4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+
+        <div class="feature-visual reveal">
+          <div class="mock-frame">
+            <div class="mock-toast">
+              <span class="mock-toast-dot"></span> Traduciendo con Groq… 92%
+            </div>
+            <div class="mock-editor">
+              <div class="mock-lang-tabs">
+                <button class="mock-lang-tab">🇪🇸 ES</button>
+                <button class="mock-lang-tab active">🇺🇸 EN</button>
+                <button class="mock-lang-tab">🇫🇷 FR</button>
+                <button class="mock-lang-tab">🇩🇪 DE</button>
+              </div>
+              <div class="mock-sub-list">
+                <div class="mock-sub-item">
+                  <div class="mock-sub-meta"><span class="mock-sub-num">1</span><span class="mock-sub-ts">00:00:01,000 → 00:00:03,400</span></div>
+                  <div class="mock-sub-text">Welcome to this quick overview.</div>
+                </div>
+                <div class="mock-sub-item playing">
+                  <div class="mock-sub-meta"><span class="mock-sub-num">2</span><span class="mock-sub-ts">00:00:03,600 → 00:00:06,900</span></div>
+                  <div class="mock-sub-text">Today we're going to build something great.</div>
+                </div>
+                <div class="mock-sub-item">
+                  <div class="mock-sub-meta"><span class="mock-sub-num">3</span><span class="mock-sub-ts">00:00:07,000 → 00:00:10,200</span></div>
+                  <div class="mock-sub-text">Let's get started right away.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Feature B: Doblaje con voces naturales ────────────────────── -->
+  <section class="feature feature-alt" id="doblaje">
+    <div class="feature-inner">
+      <div class="feature-badges reveal">
+        <div class="feature-badge">
+          <span class="feature-badge-icon">
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.5 12.5v-5m3.5 8v-11m3.5 13v-15m3.5 13v-11m3.5 8v-5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </span>
+          <strong>Voces neuronales</strong>
+          <span>Microsoft Edge TTS, sin costo ni límite de caracteres.</span>
+        </div>
+        <div class="feature-badge">
+          <span class="feature-badge-icon">
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="10" height="10" rx="2.5" stroke="currentColor" stroke-width="1.4"/><path d="M7 17h8a2 2 0 002-2V7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </span>
+          <strong>Clonación de voz</strong>
+          <span>Cloná cualquier voz con ChatterboxTTS y reusala en tus proyectos.</span>
+        </div>
+        <div class="feature-badge">
+          <span class="feature-badge-icon">
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="6.5" r="3" stroke="currentColor" stroke-width="1.4"/><path d="M3.5 17c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </span>
+          <strong>Avatares reutilizables</strong>
+          <span>Entrená una voz una vez y usala en todos tus futuros doblajes.</span>
+        </div>
+      </div>
+
+      <div class="feature-content feature-content-rev">
+        <div class="feature-visual reveal">
+          <div class="mock-frame">
+            <div class="mock-toast mock-toast-right">
+              <span class="mock-toast-dot ok"></span> Voz clonada lista
+            </div>
+            <div class="mock-voice-panel">
+              <div class="mock-voice-panel-title">Elegí una voz para EN</div>
+              <button class="mock-voice-item">
+                <span class="mock-voice-avatar">🎙️</span> Voz neutra (Edge TTS)
+              </button>
+              <button class="mock-voice-item selected">
+                <span class="mock-voice-avatar accent">SR</span> Mi voz clonada
+                <svg class="mock-check" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 10.5l4 4 8-9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button class="mock-voice-item">
+                <span class="mock-voice-avatar">🎙️</span> Voz masculina grave
+              </button>
+              <div class="mock-waveform">
+                <button class="mock-play-btn">
+                  <svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 4.5v11l9-5.5-9-5.5z"/></svg>
+                </button>
+                <div class="mock-wave-bars">
+                  <span style="height:30%"></span><span style="height:70%"></span><span style="height:45%"></span>
+                  <span style="height:90%"></span><span style="height:55%"></span><span style="height:35%"></span>
+                  <span style="height:65%"></span><span style="height:40%"></span><span style="height:80%"></span>
+                  <span style="height:50%"></span><span style="height:60%"></span><span style="height:30%"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="feature-copy reveal">
+          <span class="eyebrow"><span class="eyebrow-dot"></span> Doblaje con voces naturales</span>
+          <h2>Que suene como una<br>persona, no un robot</h2>
+          <p>
+            Elegís entre voces neuronales de Microsoft o clonás la voz original del video con
+            ChatterboxTTS. Guardá el resultado como un avatar y reutilizalo en todos tus
+            proyectos futuros, sin volver a entrenar nada.
+          </p>
+          <a class="feature-link" href="#editor" data-scroll>
+            Ver el editor completo
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 10h12m0 0l-4.5-4.5M16 10l-4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Feature C: Editor y exportación ───────────────────────────── -->
+  <section class="feature" id="editor">
+    <div class="feature-inner">
+      <div class="feature-badges reveal">
+        <div class="feature-badge">
+          <span class="feature-badge-icon">
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.4"/><path d="M10 2.5a7.5 7.5 0 010 15 3.6 3.6 0 01-1.6-6.8 2 2 0 10.9-3.8A7.5 7.5 0 0110 2.5z" fill="currentColor"/></svg>
+          </span>
+          <strong>Diseño total</strong>
+          <span>Color, tipografía, tamaño y posición de subtítulos — pixel a pixel.</span>
+        </div>
+        <div class="feature-badge">
+          <span class="feature-badge-icon">
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.5 3l15 14M6.5 6.6H4a1 1 0 00-1 1v4.8a1 1 0 001 1h2.5l4 3.4v-4M12 6l2.5-2v12l-2.5-2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <strong>Sin voz original</strong>
+          <span>Quitá la voz del video con Demucs, sin dejar rastro del audio original.</span>
+        </div>
+        <div class="feature-badge">
+          <span class="feature-badge-icon">
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="4.5" width="15" height="11" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M8 8l4.5 2.5L8 13V8z" fill="currentColor"/></svg>
+          </span>
+          <strong>MP4, MKV o AVI</strong>
+          <span>Exportá el video final en el contenedor que necesites.</span>
+        </div>
+      </div>
+
+      <div class="feature-content">
+        <div class="feature-copy reveal">
+          <span class="eyebrow"><span class="eyebrow-dot"></span> Editor y exportación</span>
+          <h2>Tus subtítulos,<br>a tu manera</h2>
+          <p>
+            Elegís posición, color, tipografía y tamaño con una vista previa en tiempo real
+            sobre el video. Al exportar, todo se incrusta con la misma fidelidad — sin
+            sorpresas entre lo que ves y lo que se genera.
+          </p>
+          <a class="feature-link" href="#descargar" data-scroll>
+            Descargar Vela Studio
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 10h12m0 0l-4.5-4.5M16 10l-4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+
+        <div class="feature-visual reveal">
+          <div class="mock-frame">
+            <div class="mock-design-panel">
+              <div class="mock-design-row">
+                <div class="mock-pos-grid">
+                  <button></button><button></button><button></button>
+                  <button></button><button class="active"></button><button></button>
+                  <button></button><button></button><button></button>
+                </div>
+                <div class="mock-swatches">
+                  <span class="mock-swatch" style="background:#f5f5f5"></span>
+                  <span class="mock-swatch" style="background:#000000"></span>
+                  <span class="mock-swatch-label">Aa 24px</span>
+                </div>
+              </div>
+              <div class="mock-export-row">
+                <button class="mock-chip active">MP4</button>
+                <button class="mock-chip">MKV</button>
+                <button class="mock-chip">AVI</button>
+                <button class="mock-export-btn">Exportar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── CTA de descarga ────────────────────────────────────────────── -->
+  <section class="cta" id="descargar">
+    <div class="cta-inner reveal">
+      <h2>Tu próximo video, en<br>otro idioma, hoy mismo.</h2>
+      <p>Instalá Vela Studio y empezá a doblar en minutos. Sin cuenta, sin suscripción, sin nube.</p>
+      <button class="btn btn-primary btn-lg" data-download>
+        <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 14.5v1a1.5 1.5 0 001.5 1.5h9a1.5 1.5 0 001.5-1.5v-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Descargar para Windows
+      </button>
+      <p class="cta-meta">Vela Studio 1.0 · ~69&nbsp;MB · Windows 10/11 · ffmpeg incluido</p>
+    </div>
+  </section>
+
+</main>
+
+<!-- ── Footer ─────────────────────────────────────────────────────────── -->
+<footer class="site-footer">
+  <div class="footer-watermark" aria-hidden="true">Vela Studio</div>
+
+  <div class="footer-inner">
+    <div class="footer-cols">
+      <div class="footer-brand">
+        <a class="brand" href="#inicio" data-scroll>
+          <img src="images/logo.png" alt="">
+          <span class="wordmark"><span class="w-accent">Vela</span> <span class="w-text">Studio</span></span>
+        </a>
+        <p>Transcripción, traducción y doblaje de video con IA — 100% local.</p>
+        <p class="footer-trust">
+          <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 2.5l6 2.7v4.6c0 4-2.6 6.9-6 7.7-3.4-.8-6-3.7-6-7.7V5.2l6-2.7z" stroke="currentColor" stroke-width="1.3"/><path d="M7.3 10l1.9 1.9L12.7 8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Tus videos nunca salen de tu computadora
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <span class="footer-col-title">Producto</span>
+        <a href="#transcripcion" data-scroll>Transcripción</a>
+        <a href="#doblaje" data-scroll>Doblaje</a>
+        <a href="#editor" data-scroll>Editor y exportación</a>
+      </div>
+
+      <div class="footer-col">
+        <span class="footer-col-title">Descargas</span>
+        <a href="#" data-download>Descargar para Windows</a>
+        <a href="#descargar" data-scroll>Requisitos del sistema</a>
+      </div>
+
+      <div class="footer-col">
+        <span class="footer-col-title">Desarrollador</span>
+        <a href="https://santiagorada.com" target="_blank" rel="noopener">Santiago Rada ↗</a>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <span>© <span id="footer-year">2026</span> Vela Studio — creado por
+        <a href="https://santiagorada.com" target="_blank" rel="noopener">Santiago Rada</a>
+      </span>
+    </div>
+  </div>
+</footer>
+
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -5,6 +5,7 @@ edge-tts
 pydub
 pystray
 Pillow
+demucs   # local, free, unlimited vocal/instrumental separation ("Quitar voz del video")
 # optional — voice cloning (large download, requires compatible GPU/CPU)
 # chatterbox-tts
 

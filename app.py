@@ -8,13 +8,39 @@ import datetime
 import shutil
 import zipfile
 import io
+import subprocess
 from pathlib import Path
-from flask import Flask, render_template, request, jsonify, send_file
+from flask import Flask, render_template, request, jsonify, send_file, Response
+
+# ── Suppress console-window flashing on Windows ────────────────────────────
+# Every ffmpeg/demucs subprocess call (ours, and pydub's/whisper's internal
+# ones) spawns a console-subsystem .exe. When the parent has no console of
+# its own — always true for the packaged --noconsole build, since Windows
+# only reuses an existing console rather than skipping allocation — Windows
+# allocates a brand-new console for each child, which flashes on screen for
+# the split second the process runs. Patching Popen.__init__ once, here,
+# covers every subprocess call anywhere in the process (ours and
+# dependencies') without having to thread creationflags through each call site.
+if sys.platform == "win32":
+    _orig_popen_init = subprocess.Popen.__init__
+
+    def _no_window_popen_init(self, *args, **kwargs):
+        kwargs["creationflags"] = kwargs.get("creationflags", 0) | subprocess.CREATE_NO_WINDOW
+        _orig_popen_init(self, *args, **kwargs)
+
+    subprocess.Popen.__init__ = _no_window_popen_init
 
 # ── Path resolution (works both as script and PyInstaller bundle) ─────────────
 if getattr(sys, 'frozen', False):
-    # Running as compiled .exe — templates live next to the executable
+    # _APP_DIR: real folder next to VelaStudio.exe — this is where compilar.bat
+    # copies ffmpeg.exe/ffprobe.exe, so PATH must point here.
     _APP_DIR = Path(sys.executable).parent
+    # _RES_DIR: where PyInstaller actually unpacks --add-data resources
+    # (templates, logo.png). Since PyInstaller 6.x this is a separate
+    # `_internal` folder in onedir builds (and a temp dir in onefile builds),
+    # not necessarily _APP_DIR — sys._MEIPASS is the version-agnostic way to
+    # find it.
+    _RES_DIR = Path(getattr(sys, '_MEIPASS', _APP_DIR))
     # User data (projects, settings, exports) go to %APPDATA%\Transcriber
     BASE_DIR = Path(os.environ.get('APPDATA', str(Path.home()))) / 'Transcriber'
     BASE_DIR.mkdir(parents=True, exist_ok=True)
@@ -22,9 +48,10 @@ if getattr(sys, 'frozen', False):
     os.environ["PATH"] = str(_APP_DIR) + os.pathsep + os.environ.get("PATH", "")
 else:
     _APP_DIR = Path(__file__).parent
+    _RES_DIR = Path(__file__).parent
     BASE_DIR = Path(__file__).parent
 
-app = Flask(__name__, template_folder=str(_APP_DIR / 'templates'))
+app = Flask(__name__, template_folder=str(_RES_DIR / 'templates'))
 app.config["MAX_CONTENT_LENGTH"] = None
 
 # BASE_DIR already set above — do NOT redefine it here
@@ -53,6 +80,10 @@ SPEED_FACTORS = {
 }
 VALID_MODELS = set(SPEED_FACTORS.keys())
 
+# "Quitar voz del video" — local, free, unlimited separation via Demucs.
+# Gated to avoid overloading this free/local model with very long renders.
+VOCAL_REMOVAL_MAX_SECONDS = 30 * 60
+
 VOICES = {
     "aria":    "en-US-AriaNeural",
     "jenny":   "en-US-JennyNeural",
@@ -65,6 +96,7 @@ VOICES = {
 # Default Edge TTS voice per target language
 LANG_VOICES = {
     "en": "en-US-AriaNeural",
+    "es": "es-ES-ElviraNeural",
     "fr": "fr-FR-DeniseNeural",
     "de": "de-DE-KatjaNeural",
     "it": "it-IT-ElsaNeural",
@@ -81,6 +113,7 @@ LANG_VOICES = {
 
 LANG_NAMES = {
     "en": "English",
+    "es": "Español",
     "fr": "Français",
     "de": "Deutsch",
     "it": "Italiano",
@@ -152,6 +185,11 @@ def _load_project(pid: str) -> dict | None:
             "srt":       data["srtEN"],
             "audioPath": data.get("audioPath", ""),
         }
+    data.setdefault("deleted", False)
+    data.setdefault("deletedAt", None)
+    data.setdefault("durationSec", None)
+    data.setdefault("vocalRemovalStatus", "none")   # none | processing | done | error | skipped_too_long
+    data.setdefault("instrumentalPath", "")
     return data
 
 
@@ -473,10 +511,13 @@ def run_translation(task_id: str, srt_content: str, api_key: str,
             "meta-llama/llama-4-scout-17b-16e-instruct",     # Llama 4
         ]
 
+        def _is_quota_error(exc: Exception) -> bool:
+            s = str(exc).lower()
+            return any(k in s for k in ("429", "rate_limit", "rate limit", "quota"))
+
         def _is_skippable(exc: Exception) -> bool:
             s = str(exc).lower()
-            return any(k in s for k in (
-                "429", "rate_limit", "quota",
+            return _is_quota_error(exc) or any(k in s for k in (
                 "decommissioned", "deprecated", "not supported",
             ))
 
@@ -503,7 +544,16 @@ def run_translation(task_id: str, srt_content: str, api_key: str,
                 raise  # unexpected error → propagate immediately
 
         if response is None:
-            raise last_error  # all models exhausted
+            if last_error is not None and _is_quota_error(last_error):
+                # All fallback models hit Groq's rate limit/quota — this is a
+                # specific, actionable condition the user needs to see in
+                # plain language, not a raw SDK exception dump.
+                raise RuntimeError(
+                    "Se alcanzó el límite de uso de la API de Groq (todos los modelos "
+                    "disponibles están limitados en este momento). Esperá unos minutos "
+                    "e intentá de nuevo, o revisá tu plan en console.groq.com."
+                )
+            raise last_error  # all models exhausted, non-quota reason
 
         raw = (response.choices[0].message.content or "").strip()
 
@@ -599,18 +649,46 @@ def run_translation(task_id: str, srt_content: str, api_key: str,
 
 # ── Voice-cloning helpers ─────────────────────────────────────────────────────
 
-def _vc_status() -> dict:
-    """
-    Try to actually import chatterbox-tts and return a status dict:
-      {"available": bool, "error": str | None}
-    """
+# Importing chatterbox-tts pulls in torch/transformers and can take upwards of
+# a minute on its *first* import in a process. `/api/settings` is polled at
+# every page load (the frontend gates project/avatar loading behind it), so
+# that check must never run synchronously inside a request — instead, kick it
+# off once in the background and serve the cached (initially "unknown")
+# result immediately.
+_vc_status_cache = {"checked": False, "checking": False, "available": False, "error": None}
+_vc_status_lock  = threading.Lock()
+
+
+def _vc_status_bg():
     try:
         from chatterbox.tts import ChatterboxTTS  # noqa: F401
-        return {"available": True, "error": None}
+        result = {"available": True, "error": None}
     except ImportError as exc:
-        return {"available": False, "error": str(exc)}
+        result = {"available": False, "error": str(exc)}
     except Exception as exc:
-        return {"available": False, "error": str(exc)}
+        result = {"available": False, "error": str(exc)}
+    with _vc_status_lock:
+        _vc_status_cache.update(result)
+        _vc_status_cache["checked"] = True
+
+
+def _vc_status() -> dict:
+    """
+    Returns the cached chatterbox-tts availability, triggering a one-time
+    background check on first call instead of blocking the caller. `checked`
+    tells callers whether this is a confirmed final result or the background
+    probe (which can take 1-2 minutes on first import) simply hasn't
+    finished yet — those two cases need different user-facing messages.
+    """
+    with _vc_status_lock:
+        if not _vc_status_cache["checked"] and not _vc_status_cache["checking"]:
+            _vc_status_cache["checking"] = True
+            threading.Thread(target=_vc_status_bg, daemon=True).start()
+        return {
+            "available": _vc_status_cache["available"],
+            "error": _vc_status_cache["error"],
+            "checked": _vc_status_cache["checked"],
+        }
 
 
 def _vc_available() -> bool:
@@ -698,6 +776,82 @@ def _extract_reference_wav(project_id: str) -> str | None:
 
     return ref_path if os.path.exists(ref_path) else None
 
+
+# ── Vocal removal ("Quitar voz del video") — local, free, unlimited (Demucs) ──
+
+def run_vocal_removal(task_id: str, project_id: str):
+    """
+    Separates the video's audio into vocals / no-vocals stems using Demucs
+    (htdemucs, two-stems mode) and stores the vocal-free "instrumental" track
+    on the project. Runs 100% locally — no API, no usage cap.
+    """
+    import subprocess as _sp
+    proj_dir = get_projects_dir() / project_id
+    wav_path = str(proj_dir / "_vocal_removal_src.wav")
+    demucs_out = str(proj_dir / "_demucs_out")
+    try:
+        proj = _load_project(project_id)
+        if not proj:
+            raise RuntimeError("Proyecto no encontrado.")
+
+        duration = proj.get("durationSec")
+        if duration and duration > VOCAL_REMOVAL_MAX_SECONDS:
+            raise RuntimeError("El video supera los 30 minutos — no disponible.")
+
+        video_path = _find_video(project_id)
+        if not video_path:
+            raise RuntimeError("Video no encontrado.")
+
+        with lock:
+            tasks[task_id].update({"status": "extracting", "progress": "Extrayendo audio…"})
+
+        _sp.run(
+            ["ffmpeg", "-y", "-i", str(video_path), "-vn",
+             "-acodec", "pcm_s16le", "-ar", "44100", "-ac", "2", wav_path],
+            capture_output=True, timeout=600, check=True,
+        )
+
+        with lock:
+            tasks[task_id].update({"status": "separating", "progress": "Separando voz del resto del audio…"})
+
+        result = _sp.run(
+            [sys.executable, "-m", "demucs", "--two-stems", "vocals",
+             "-n", "htdemucs", "--mp3", "--mp3-bitrate", "192",
+             "-o", demucs_out, wav_path],
+            capture_output=True, text=True, timeout=3600,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"Demucs falló: {(result.stderr or '')[-500:]}")
+
+        track_name = Path(wav_path).stem
+        no_vocals_path = Path(demucs_out) / "htdemucs" / track_name / "no_vocals.mp3"
+        if not no_vocals_path.exists():
+            raise RuntimeError("Demucs no generó el archivo esperado.")
+
+        instrumental_path = str(proj_dir / "instrumental.mp3")
+        shutil.copy2(no_vocals_path, instrumental_path)
+
+        proj = _load_project(project_id)
+        proj["vocalRemovalStatus"] = "done"
+        proj["instrumentalPath"]   = instrumental_path
+        proj["updatedAt"]          = _now()
+        _save_project(proj)
+
+        with lock:
+            tasks[task_id].update({"status": "done"})
+
+    except Exception as exc:
+        print(f"[VocalRemoval] Error: {exc}", flush=True)
+        proj = _load_project(project_id)
+        if proj:
+            proj["vocalRemovalStatus"] = "error"
+            _save_project(proj)
+        with lock:
+            tasks[task_id].update({"status": "error", "error": str(exc)})
+    finally:
+        try: os.remove(wav_path)
+        except Exception: pass
+        shutil.rmtree(demucs_out, ignore_errors=True)
 
 
 # ── Synthesis ─────────────────────────────────────────────────────────────────
@@ -965,9 +1119,12 @@ def _load_avatar(aid: str) -> dict | None:
     if not p.exists():
         return None
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
+        data = json.loads(p.read_text(encoding="utf-8"))
     except Exception:
         return None
+    data.setdefault("deleted", False)
+    data.setdefault("deletedAt", None)
+    return data
 
 def _save_avatar(data: dict):
     aid = data["id"]
@@ -1009,16 +1166,15 @@ def run_avatar_training(task_id: str, avatar_id: str):
         av_dir = _avatar_dir(avatar_id)
 
         with lock:
-            tasks[task_id].update({"status": "training", "progress": "Extrayendo audio…"})
+            tasks[task_id].update({"status": "training", "progress": "Extrayendo audio…", "progress_pct": 5})
 
         # Extract audio from each video capped at 5 s total.
         # ChatterboxTTS's speaker encoder chunks audio > ~6-8 s into multiple
         # windows → conds get batch-dim > 1 → torch.cat error in generate().
         REF_CAP_MS = 5000
         combined = AudioSegment.empty()
-        for vpath in av.get("videos", []):
-            if not os.path.exists(vpath):
-                continue
+        videos = [v for v in av.get("videos", []) if os.path.exists(v)]
+        for i, vpath in enumerate(videos):
             if len(combined) >= REF_CAP_MS:
                 break
             tmp = os.path.join(tempfile.gettempdir(), f"av_{uuid.uuid4().hex}.wav")
@@ -1037,6 +1193,8 @@ def run_avatar_training(task_id: str, avatar_id: str):
             finally:
                 try: os.unlink(tmp)
                 except: pass
+            with lock:
+                tasks[task_id]["progress_pct"] = 10 + int(30 * (i + 1) / max(1, len(videos)))
 
         if len(combined) == 0:
             raise RuntimeError("No se pudo extraer audio de los videos.")
@@ -1046,11 +1204,14 @@ def run_avatar_training(task_id: str, avatar_id: str):
         print(f"[Avatar] ref.wav: {len(combined)/1000:.1f}s", flush=True)
 
         with lock:
-            tasks[task_id]["progress"] = "Calculando embeddings de voz…"
+            tasks[task_id].update({"progress": "Calculando embeddings de voz…", "progress_pct": 45})
 
         vc_model = _get_vc_model()
         print(f"[Avatar] Entrenando '{av['name']}'…", flush=True)
         vc_model.prepare_conditionals(ref_path)
+
+        with lock:
+            tasks[task_id].update({"progress": "Guardando avatar…", "progress_pct": 95})
 
         import torch
         conds_path = str(av_dir / "conds.pt")
@@ -1063,7 +1224,7 @@ def run_avatar_training(task_id: str, avatar_id: str):
         _save_avatar(av)
 
         with lock:
-            tasks[task_id].update({"status": "done", "avatar_id": avatar_id})
+            tasks[task_id].update({"status": "done", "avatar_id": avatar_id, "progress_pct": 100})
 
         print(f"[Avatar] '{av['name']}' listo.", flush=True)
 
@@ -1134,9 +1295,23 @@ def list_projects():
     for d in pd.iterdir():
         if d.is_dir():
             proj = _load_project(d.name)   # applies migration + validates JSON
-            if proj:
+            if proj and not proj.get("deleted"):
+                proj["hasVideo"] = _find_video(d.name) is not None
                 projects.append(proj)
     projects.sort(key=lambda x: x.get("updatedAt", ""), reverse=True)
+    return jsonify(projects)
+
+
+@app.route("/api/projects/trash", methods=["GET"])
+def list_projects_trash():
+    pd       = get_projects_dir()
+    projects = []
+    for d in pd.iterdir():
+        if d.is_dir():
+            proj = _load_project(d.name)
+            if proj and proj.get("deleted"):
+                projects.append(proj)
+    projects.sort(key=lambda x: x.get("deletedAt") or "", reverse=True)
     return jsonify(projects)
 
 
@@ -1166,6 +1341,7 @@ def get_project(pid: str):
     data = _load_project(pid)
     if not data:
         return jsonify({"error": "Not found"}), 404
+    data["hasVideo"] = _find_video(pid) is not None
     return jsonify(data)
 
 
@@ -1193,6 +1369,28 @@ def update_project(pid: str):
 
 @app.route("/api/projects/<pid>", methods=["DELETE"])
 def delete_project(pid: str):
+    data = _load_project(pid)
+    if not data:
+        return jsonify({"error": "Not found"}), 404
+    data["deleted"]   = True
+    data["deletedAt"] = _now()
+    _save_project(data)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/projects/<pid>/restore", methods=["POST"])
+def restore_project(pid: str):
+    data = _load_project(pid)
+    if not data:
+        return jsonify({"error": "Not found"}), 404
+    data["deleted"]   = False
+    data["deletedAt"] = None
+    _save_project(data)
+    return jsonify(data)
+
+
+@app.route("/api/projects/<pid>/permanent", methods=["DELETE"])
+def delete_project_permanent(pid: str):
     proj_dir = get_projects_dir() / pid
     if proj_dir.exists():
         shutil.rmtree(proj_dir)
@@ -1226,55 +1424,382 @@ def project_video(pid: str):
     return send_file(video_path, conditional=True)
 
 
-@app.route("/api/projects/<pid>/export", methods=["POST"])
-def export_project(pid: str):
+@app.route("/api/projects/<pid>/thumbnail")
+def project_thumbnail(pid: str):
+    video_path = _find_video(pid)
+    if not video_path:
+        return jsonify({"error": "No video"}), 404
+
+    proj_dir  = get_projects_dir() / pid
+    thumb_path = proj_dir / "thumb.jpg"
+
+    # Cache on disk, regenerating only if the video is newer than the thumb
+    # (e.g. the source file was replaced).
+    if not thumb_path.exists() or thumb_path.stat().st_mtime < video_path.stat().st_mtime:
+        import subprocess as _sp
+        try:
+            _sp.run(
+                ["ffmpeg", "-y", "-ss", "0.5", "-i", str(video_path),
+                 "-frames:v", "1", "-vf", "scale=480:-2",
+                 "-update", "1", str(thumb_path)],
+                capture_output=True, timeout=30, check=True,
+            )
+        except Exception:
+            return jsonify({"error": "Could not generate thumbnail"}), 500
+
+    if not thumb_path.exists():
+        return jsonify({"error": "Could not generate thumbnail"}), 500
+    return send_file(thumb_path, mimetype="image/jpeg", conditional=True)
+
+
+# ── Single-video export: burns styled subtitles + mixes chosen audio ─────────
+
+def _hex_to_ass_color(hex_color: str, opacity_pct: float = 100) -> str:
+    """'#RRGGBB' + opacity(0-100) → ASS &HAABBGGRR (alpha 00=opaque .. FF=transparent)."""
+    h = (hex_color or "#ffffff").lstrip("#")
+    if len(h) < 6:
+        h = "ffffff"
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    alpha = int(round((100 - max(0, min(100, opacity_pct))) / 100 * 255))
+    return f"&H{alpha:02X}{b:02X}{g:02X}{r:02X}"
+
+
+def _ass_escape(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("{", "(").replace("}", ")")
+
+
+def _clamp_px(v: float, lo: float, hi: float) -> float:
+    if hi < lo:
+        return (lo + hi) / 2
+    return max(lo, min(hi, v))
+
+
+def _ass_wrap(text: str, max_chars: int) -> str:
+    import textwrap
+    max_chars = max(5, max_chars)
+    lines = []
+    for para in text.split("\n"):
+        lines.extend(textwrap.wrap(para, max_chars) or [""])
+    return "\\N".join(lines)
+
+
+def _build_ass(srt_text: str, style: dict, video_w: int, video_h: int) -> str:
+    """Converts the editor's subtitle-style panel + a chosen-language SRT into
+    a .ass file, so ffmpeg can burn subtitles matching the exact color,
+    opacity, font, size, position (X/Y) and width chosen by the user."""
+    subs = parse_srt_simple(srt_text)
+
+    font_family = (style.get("fontFamily") or "Arial").split(",")[0].strip().strip("'\"")
+    font_size   = max(8, int(float(style.get("fontSize", 12)) * (video_h / 720)))
+    text_color  = _hex_to_ass_color(style.get("color", "#ffffff"), float(style.get("textOpacity", 100)))
+    back_color  = _hex_to_ass_color(style.get("bg", "#000000"), float(style.get("bgOpacity", 82)))
+
+    pos_x_pct = float(style.get("posX", 50))
+    pos_y_pct = float(style.get("posY", 88))
+    width_pct = float(style.get("width", 80))
+
+    max_width_px = max(50, int(video_w * width_pct / 100))
+    max_chars    = max(5, int(max_width_px / (font_size * 0.55)))
+    est_height_px = int(font_size * 1.6)  # rough single-line box height estimate
+
+    # Clamp the anchor so a box of the configured width/height never extends
+    # past the video canvas — otherwise positions near an edge would get
+    # cropped by the frame boundary while centered positions wouldn't,
+    # making the configured width look inconsistent depending on position.
+    half_w = min(max_width_px, video_w) / 2
+    half_h = min(est_height_px, video_h) / 2
+    px = int(_clamp_px(video_w * pos_x_pct / 100, half_w, video_w - half_w))
+    py = int(_clamp_px(video_h * pos_y_pct / 100, half_h, video_h - half_h))
+
+    # Same left/center/right zones as the editor's 3-column position grid —
+    # text is justified to whichever side of the screen the box sits on.
+    # ASS couples the \pos anchor point with text justification via the
+    # Alignment number (4=middle-left, 5=middle-center, 6=middle-right), so
+    # the anchor also has to move from the box's center to its left/right
+    # edge to match — otherwise the box would be justified but stay
+    # centered on the same point instead of visually hugging that edge.
+    if pos_x_pct <= 33:
+        an, px = 4, int(_clamp_px(px - half_w, 0, video_w))
+    elif pos_x_pct >= 67:
+        an, px = 6, int(_clamp_px(px + half_w, 0, video_w))
+    else:
+        an = 5
+
+    header = (
+        "[Script Info]\n"
+        "ScriptType: v4.00+\n"
+        f"PlayResX: {video_w}\n"
+        f"PlayResY: {video_h}\n"
+        "WrapStyle: 2\n"
+        "ScaledBorderAndShadow: yes\n\n"
+        "[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
+        "Alignment, MarginL, MarginR, MarginV, Encoding\n"
+        f"Style: Sub,{font_family},{font_size},{text_color},&H000000FF,&H00000000,{back_color},"
+        f"0,0,0,0,100,100,0,0,3,{max(4, int(font_size * 0.3))},0,5,10,10,10,1\n\n"
+        "[Events]\n"
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+    )
+
+    def ts(sec: float) -> str:
+        h, rem = divmod(max(0.0, sec), 3600)
+        m, s   = divmod(rem, 60)
+        return f"{int(h)}:{int(m):02d}:{s:05.2f}"
+
+    lines = [header]
+    for sub in subs:
+        text = _ass_escape(_ass_wrap(sub["text"], max_chars))
+        lines.append(
+            f"Dialogue: 0,{ts(sub['start'])},{ts(sub['end'])},Sub,,0,0,0,,"
+            f"{{\\an{an}\\pos({px},{py})}}{text}"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def _escape_ffmpeg_filter_path(path: str) -> str:
+    return path.replace("\\", "/").replace(":", "\\:")
+
+
+def run_video_export(task_id: str, project_id: str, opts: dict):
+    import subprocess as _sp
+    proj_dir = get_projects_dir() / project_id
+    ass_path = str(proj_dir / f"_export_{task_id}.ass")
+    try:
+        proj = _load_project(project_id)
+        if not proj:
+            raise RuntimeError("Proyecto no encontrado.")
+        video_path = _find_video(project_id)
+        if not video_path:
+            raise RuntimeError("Video no encontrado.")
+
+        with lock:
+            tasks[task_id].update({"status": "preparing", "progress": "Generando subtítulos…"})
+
+        langs     = proj.get("langs") or {}
+        sub_lang  = opts.get("sub_lang", "es")
+        srt_text  = proj.get("srtES", "") if sub_lang == "es" else langs.get(sub_lang, {}).get("srt", "")
+        if not srt_text:
+            raise RuntimeError("No hay subtítulos para el idioma seleccionado.")
+
+        probe = _sp.run(
+            ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams",
+             "-select_streams", "v:0", str(video_path)],
+            capture_output=True, text=True, timeout=30,
+        )
+        streams  = json.loads(probe.stdout or "{}").get("streams") or [{}]
+        video_w  = int(streams[0].get("width", 1280) or 1280)
+        video_h  = int(streams[0].get("height", 720) or 720)
+
+        ass_content = _build_ass(srt_text, opts.get("style") or {}, video_w, video_h)
+        Path(ass_path).write_text(ass_content, encoding="utf-8")
+        ass_filter = f"ass=filename='{_escape_ffmpeg_filter_path(ass_path)}'"
+
+        audio_lang          = opts.get("audio_lang", "")
+        keep_original_audio = bool(opts.get("keep_original_audio", False))
+        dub_path = langs.get(audio_lang, {}).get("audioPath", "") if audio_lang else ""
+        dub_path = dub_path if dub_path and os.path.exists(dub_path) else ""
+        instrumental_path = proj.get("instrumentalPath", "")
+        instrumental_path = instrumental_path if instrumental_path and os.path.exists(instrumental_path) else ""
+
+        warning = ""
+        with lock:
+            tasks[task_id].update({"status": "rendering", "progress": "Mezclando audio y quemando subtítulos…"})
+
+        cmd = ["ffmpeg", "-y", "-i", str(video_path)]
+        if dub_path:
+            cmd += ["-i", dub_path]
+            dub_idx = 1
+            if keep_original_audio:
+                if instrumental_path:
+                    cmd += ["-i", instrumental_path]
+                    filter_complex = (
+                        f"[0:v]{ass_filter}[vout];"
+                        f"[{dub_idx}:a][2:a]amix=inputs=2:duration=longest:dropout_transition=0[aout]"
+                    )
+                else:
+                    warning = "No se encontró audio original sin voz — se usó el audio original completo."
+                    filter_complex = (
+                        f"[0:v]{ass_filter}[vout];"
+                        f"[0:a][{dub_idx}:a]amix=inputs=2:duration=longest:dropout_transition=0[aout]"
+                    )
+                audio_map = ["-map", "[aout]"]
+            else:
+                filter_complex = f"[0:v]{ass_filter}[vout]"
+                audio_map = ["-map", f"{dub_idx}:a"]
+        else:
+            warning = "No hay audio generado para el idioma seleccionado — se usó el audio original."
+            filter_complex = f"[0:v]{ass_filter}[vout]"
+            audio_map = ["-map", "0:a"]
+
+        container = opts.get("container", "mp4")
+        if container not in ("mp4", "mkv", "avi"):
+            container = "mp4"
+        # AVI's classic codec support doesn't play well with AAC — use MP3 there.
+        audio_codec = ["-c:a", "libmp3lame", "-b:a", "192k"] if container == "avi" else ["-c:a", "aac", "-b:a", "192k"]
+
+        out_dir = EXPORTS_DIR / "_video_exports"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        safe_name = proj["name"].replace(" ", "_").replace("/", "_").replace("\\", "_")
+        out_path  = str(out_dir / f"{safe_name}_{task_id[:8]}.{container}")
+
+        cmd += [
+            "-filter_complex", filter_complex,
+            "-map", "[vout]", *audio_map,
+            "-c:v", "libx264", "-crf", "20", "-preset", "medium",
+            *audio_codec,
+            "-shortest", out_path,
+        ]
+
+        result = _sp.run(cmd, capture_output=True, text=True, timeout=7200)
+        if result.returncode != 0 or not os.path.exists(out_path):
+            raise RuntimeError(f"ffmpeg falló: {(result.stderr or '')[-800:]}")
+
+        with lock:
+            tasks[task_id].update({"status": "done", "output_path": out_path, "warning": warning})
+
+    except Exception as exc:
+        print(f"[VideoExport] Error: {exc}", flush=True)
+        with lock:
+            tasks[task_id].update({"status": "error", "error": str(exc)})
+    finally:
+        try: os.remove(ass_path)
+        except Exception: pass
+
+
+@app.route("/api/projects/<pid>/export-video", methods=["POST"])
+def export_video_route(pid: str):
+    proj = _load_project(pid)
+    if not proj:
+        return jsonify({"error": "Not found"}), 404
+    if not _find_video(pid):
+        return jsonify({"error": "No hay video en este proyecto."}), 400
+
+    body = request.get_json() or {}
+    tid  = str(uuid.uuid4())
+    with lock:
+        tasks[tid] = {"status": "queued", "cancelled": False}
+
+    threading.Thread(target=run_video_export, args=(tid, pid, body), daemon=True).start()
+    return jsonify({"task_id": tid})
+
+
+@app.route("/api/export-video/<tid>/download")
+def download_video_export(tid: str):
+    with lock:
+        task = dict(tasks.get(tid, {}))
+    if not task or task.get("status") != "done":
+        return jsonify({"error": "Not ready"}), 404
+    out_path = task.get("output_path", "")
+    if not out_path or not os.path.exists(out_path):
+        return jsonify({"error": "File not found"}), 404
+    mimetype = {
+        ".mp4": "video/mp4", ".mkv": "video/x-matroska", ".avi": "video/x-msvideo",
+    }.get(Path(out_path).suffix.lower(), "application/octet-stream")
+    return send_file(
+        out_path, mimetype=mimetype,
+        as_attachment=True, download_name=Path(out_path).name,
+    )
+
+
+@app.route("/api/projects/<pid>/export-audio", methods=["POST"])
+def export_audio_route(pid: str):
+    """Quick synchronous audio-only export (no video re-encode) — just the
+    selected dub track, optionally mixed with the vocal-free instrumental."""
     proj = _load_project(pid)
     if not proj:
         return jsonify({"error": "Not found"}), 404
 
-    body      = request.get_json() or {}
-    fmt       = body.get("format", "srt")
-    safe_name = proj["name"].replace(" ", "_").replace("/", "_").replace("\\", "_")
-    out_dir   = EXPORTS_DIR / safe_name
-    out_dir.mkdir(parents=True, exist_ok=True)
+    body = request.get_json() or {}
+    audio_lang = body.get("audio_lang", "")
+    keep_original_audio = bool(body.get("keep_original_audio", False))
 
-    if proj.get("srtES"):
-        content = srt_to_vtt(proj["srtES"]) if fmt == "vtt" else proj["srtES"]
-        (out_dir / f"subtitles_es.{fmt}").write_text(content, encoding="utf-8")
-
-    # Export all translated languages
     langs = proj.get("langs") or {}
-    video_path = _find_video(pid)
-    if video_path:
-        shutil.copy2(video_path, out_dir / f"video{video_path.suffix}")
+    dub_path = langs.get(audio_lang, {}).get("audioPath", "") if audio_lang else ""
+    if not dub_path or not os.path.exists(dub_path):
+        return jsonify({"error": "No hay audio generado para el idioma seleccionado."}), 400
 
-    for lang_code, lang_data in langs.items():
-        lang_srt = lang_data.get("srt", "")
-        if lang_srt:
-            content = srt_to_vtt(lang_srt) if fmt == "vtt" else lang_srt
-            (out_dir / f"subtitles_{lang_code}.{fmt}").write_text(content, encoding="utf-8")
-        lang_audio = lang_data.get("audioPath", "")
-        if lang_audio and os.path.exists(lang_audio):
-            shutil.copy2(lang_audio, out_dir / f"audio_{lang_code}.mp3")
-            if video_path:
-                import subprocess
-                merged = str(out_dir / f"video_{lang_code}{video_path.suffix}")
-                try:
-                    subprocess.run(
-                        ["ffmpeg", "-y", "-i", str(video_path), "-i", lang_audio,
-                         "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-shortest", merged],
-                        capture_output=True, timeout=300
-                    )
-                except Exception:
-                    pass
+    instrumental_path = proj.get("instrumentalPath", "")
+    instrumental_path = instrumental_path if instrumental_path and os.path.exists(instrumental_path) else ""
 
-    # Backward-compat: if no langs dict but old audioPath exists
-    if not langs:
-        audio_path = proj.get("audioPath", "")
-        if audio_path and os.path.exists(audio_path):
-            shutil.copy2(audio_path, out_dir / "audio_en.mp3")
+    out_dir = EXPORTS_DIR / "_audio_exports"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    safe_name = proj["name"].replace(" ", "_").replace("/", "_").replace("\\", "_")
+    out_path  = str(out_dir / f"{safe_name}_{audio_lang}_{uuid.uuid4().hex[:8]}.mp3")
 
-    return jsonify({"ok": True, "path": str(out_dir)})
+    import subprocess as _sp
+    try:
+        if keep_original_audio and instrumental_path:
+            result = _sp.run(
+                ["ffmpeg", "-y", "-i", dub_path, "-i", instrumental_path,
+                 "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=longest:dropout_transition=0[aout]",
+                 "-map", "[aout]", "-c:a", "libmp3lame", "-q:a", "2", out_path],
+                capture_output=True, text=True, timeout=300,
+            )
+            if result.returncode != 0 or not os.path.exists(out_path):
+                raise RuntimeError(f"ffmpeg falló: {(result.stderr or '')[-500:]}")
+        else:
+            shutil.copy2(dub_path, out_path)
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+
+    return send_file(
+        out_path, mimetype="audio/mpeg",
+        as_attachment=True, download_name=f"{safe_name}_{audio_lang}.mp3",
+    )
+
+
+@app.route("/api/projects/<pid>/export-subtitle", methods=["POST"])
+def export_subtitle_route(pid: str):
+    """Quick synchronous subtitle-only export — no video/audio involved."""
+    proj = _load_project(pid)
+    if not proj:
+        return jsonify({"error": "Not found"}), 404
+
+    body     = request.get_json() or {}
+    sub_lang = body.get("sub_lang", "es")
+    fmt      = body.get("format", "srt")
+    if fmt not in ("srt", "vtt"):
+        fmt = "srt"
+
+    langs    = proj.get("langs") or {}
+    srt_text = proj.get("srtES", "") if sub_lang == "es" else langs.get(sub_lang, {}).get("srt", "")
+    if not srt_text:
+        return jsonify({"error": "No hay subtítulos para el idioma seleccionado."}), 400
+
+    content   = srt_to_vtt(srt_text) if fmt == "vtt" else srt_text
+    safe_name = proj["name"].replace(" ", "_").replace("/", "_").replace("\\", "_")
+    mimetype  = "text/vtt" if fmt == "vtt" else "application/x-subrip"
+
+    return Response(
+        content, mimetype=mimetype,
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}_{sub_lang}.{fmt}"'},
+    )
+
+
+@app.route("/api/projects/<pid>/remove-vocals", methods=["POST"])
+def remove_vocals_route(pid: str):
+    proj = _load_project(pid)
+    if not proj:
+        return jsonify({"error": "Not found"}), 404
+    if not _find_video(pid):
+        return jsonify({"error": "No hay video en este proyecto."}), 400
+
+    duration = proj.get("durationSec")
+    if duration and duration > VOCAL_REMOVAL_MAX_SECONDS:
+        proj["vocalRemovalStatus"] = "skipped_too_long"
+        _save_project(proj)
+        return jsonify({"error": "El video supera los 30 minutos — no disponible."}), 400
+
+    tid = str(uuid.uuid4())
+    with lock:
+        tasks[tid] = {"status": "queued", "cancelled": False}
+
+    proj["vocalRemovalStatus"] = "processing"
+    _save_project(proj)
+
+    threading.Thread(target=run_vocal_removal, args=(tid, pid), daemon=True).start()
+    return jsonify({"task_id": tid})
 
 
 @app.route("/api/projects/<pid>/export-tyt", methods=["GET"])
@@ -1354,6 +1879,12 @@ def upload():
     f.save(filepath)
     duration = get_duration(filepath)
 
+    if project_id:
+        proj = _load_project(project_id)
+        if proj:
+            proj["durationSec"] = duration
+            _save_project(proj)
+
     with lock:
         tasks[tid] = {
             "status":        "uploaded",
@@ -1385,6 +1916,12 @@ def transcribe():
     if not task or task["status"] != "uploaded":
         return jsonify({"error": "Invalid task"}), 400
 
+    if project_id:
+        proj = _load_project(project_id)
+        if proj:
+            proj["lastTranscribeParams"] = {"language": language, "model": model_name, "vocabulary": vocabulary}
+            _save_project(proj)
+
     threading.Thread(
         target=run_transcription,
         args=(tid, task["path"], language, model_name, vocabulary, project_id),
@@ -1392,6 +1929,53 @@ def transcribe():
     ).start()
 
     return jsonify({"ok": True, "estimated": estimate(task.get("duration"), model_name)})
+
+
+@app.route("/api/projects/<pid>/transcribe", methods=["POST"])
+def transcribe_project(pid: str):
+    """
+    Resumes/(re)starts transcription for a project directly from its stored
+    video file — used when a project exists (video already uploaded) but has
+    no transcript yet, e.g. because the app was closed mid-transcription.
+    """
+    proj = _load_project(pid)
+    if not proj:
+        return jsonify({"error": "Not found"}), 404
+    video_path = _find_video(pid)
+    if not video_path:
+        return jsonify({"error": "No hay video en este proyecto."}), 400
+
+    body   = request.get_json() or {}
+    params = proj.get("lastTranscribeParams") or {}
+    language   = body.get("language", params.get("language", "auto"))
+    model_name = body.get("model", params.get("model", "medium"))
+    vocabulary = body.get("vocabulary", params.get("vocabulary", []))
+    if model_name not in VALID_MODELS:
+        model_name = "medium"
+
+    tid      = str(uuid.uuid4())
+    duration = proj.get("durationSec") or get_duration(str(video_path))
+
+    with lock:
+        tasks[tid] = {
+            "status":        "uploaded",
+            "path":          str(video_path),
+            "duration":      duration,
+            "original_name": proj.get("originalName") or proj.get("name", ""),
+            "in_project":    True,
+            "cancelled":     False,
+        }
+
+    proj["lastTranscribeParams"] = {"language": language, "model": model_name, "vocabulary": vocabulary}
+    _save_project(proj)
+
+    threading.Thread(
+        target=run_transcription,
+        args=(tid, str(video_path), language, model_name, vocabulary, pid),
+        daemon=True,
+    ).start()
+
+    return jsonify({"task_id": tid, "estimated": estimate(duration, model_name)})
 
 
 @app.route("/api/translate", methods=["POST"])
@@ -1508,13 +2092,19 @@ def status(tid: str):
     resp: dict = {"status": task.get("status")}
     if task.get("target_lang"):
         resp["target_lang"] = task.get("target_lang")
-    if task.get("status") == "synthesizing" and task.get("progress"):
+    if task.get("progress"):
         resp["progress"] = task.get("progress")
+    if task.get("progress_pct") is not None:
+        resp["progress_pct"] = task.get("progress_pct")
     if task.get("status") == "done":
         resp["text"]              = task.get("text", "")
         resp["srt"]               = task.get("srt", "")
         resp["detected_language"] = task.get("detected_language", "")
         resp["original_name"]     = task.get("original_name", "transcription")
+        if task.get("output_path"):
+            resp["ready_download"] = True
+        if task.get("warning"):
+            resp["warning"] = task.get("warning")
     elif task.get("status") == "error":
         resp["error"] = task.get("error", "Unknown error")
 
@@ -1550,20 +2140,36 @@ def download_audio(tid: str):
 
 # ── Avatar routes ─────────────────────────────────────────────────────────────
 
+def _safe_avatar(av: dict, d: Path) -> dict:
+    # Don't expose internal file paths
+    safe = {k: av[k] for k in ("id","name","status","createdAt","updatedAt","deletedAt")
+            if k in av}
+    safe["has_photo"] = (d / "photo.jpg").exists()
+    if av.get("error"): safe["error"] = av["error"]
+    return safe
+
+
 @app.route("/api/avatars", methods=["GET"])
 def list_avatars():
     avatars = []
     for d in AVATARS_DIR.iterdir():
         if d.is_dir() and (d / "avatar.json").exists():
             av = _load_avatar(d.name)
-            if av:
-                # Don't expose internal file paths
-                safe = {k: av[k] for k in ("id","name","status","createdAt","updatedAt")
-                        if k in av}
-                safe["has_photo"] = (d / "photo.jpg").exists()
-                if av.get("error"): safe["error"] = av["error"]
-                avatars.append(safe)
+            if av and not av.get("deleted"):
+                avatars.append(_safe_avatar(av, d))
     avatars.sort(key=lambda x: x.get("createdAt",""), reverse=True)
+    return jsonify(avatars)
+
+
+@app.route("/api/avatars/trash", methods=["GET"])
+def list_avatars_trash():
+    avatars = []
+    for d in AVATARS_DIR.iterdir():
+        if d.is_dir() and (d / "avatar.json").exists():
+            av = _load_avatar(d.name)
+            if av and av.get("deleted"):
+                avatars.append(_safe_avatar(av, d))
+    avatars.sort(key=lambda x: x.get("deletedAt") or "", reverse=True)
     return jsonify(avatars)
 
 
@@ -1610,6 +2216,28 @@ def create_avatar():
 
 @app.route("/api/avatars/<aid>", methods=["DELETE"])
 def delete_avatar(aid: str):
+    av = _load_avatar(aid)
+    if not av:
+        return jsonify({"error": "No encontrado"}), 404
+    av["deleted"]   = True
+    av["deletedAt"] = _now()
+    _save_avatar(av)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/avatars/<aid>/restore", methods=["POST"])
+def restore_avatar(aid: str):
+    av = _load_avatar(aid)
+    if not av:
+        return jsonify({"error": "No encontrado"}), 404
+    av["deleted"]   = False
+    av["deletedAt"] = None
+    _save_avatar(av)
+    return jsonify(_safe_avatar(av, _avatar_dir(aid)))
+
+
+@app.route("/api/avatars/<aid>/permanent", methods=["DELETE"])
+def delete_avatar_permanent(aid: str):
     av_dir = _avatar_dir(aid)
     if av_dir.exists():
         shutil.rmtree(av_dir)
@@ -1630,9 +2258,22 @@ def train_avatar(aid: str):
     if not av:
         return jsonify({"error": "Avatar no encontrado"}), 404
 
-    # Check VC available
-    if not _vc_available():
-        return jsonify({"error": "chatterbox-tts no instalado"}), 400
+    vc = _vc_status()
+    if not vc["available"]:
+        if not vc["checked"]:
+            # The one-time chatterbox-tts import check (can take 1-2 min on a
+            # cold start) hasn't finished yet — this is transient, not a
+            # real failure, so tell the frontend it's worth retrying shortly.
+            return jsonify({
+                "error": "Todavía estamos verificando si la clonación de voz está disponible. Esperá unos segundos e intentá de nuevo.",
+                "retry": True,
+            }), 503
+        msg = "La clonación de voz no está disponible en esta instalación de Vela Studio (chatterbox-tts no está incluido)."
+        av["status"] = "error"
+        av["error"] = msg
+        av["updatedAt"] = _now()
+        _save_avatar(av)
+        return jsonify({"error": msg}), 400
 
     tid = str(uuid.uuid4())
     # Rough estimate: 30 s audio + model load
@@ -1708,7 +2349,7 @@ def update_avatar(aid: str):
 
 @app.route("/logo.png")
 def serve_logo():
-    logo_path = _APP_DIR / "logo.png"
+    logo_path = _RES_DIR / "logo.png"
     if logo_path.exists():
         return send_file(str(logo_path), mimetype="image/png")
     return "", 404
@@ -1731,7 +2372,7 @@ if __name__ == "__main__":
             import pystray
             from PIL import Image as _PILImage
 
-            _logo = _APP_DIR / "logo.png"
+            _logo = _RES_DIR / "logo.png"
             _tray_img = _PILImage.open(str(_logo)) if _logo.exists() \
                         else _PILImage.new("RGBA", (64, 64), (30, 215, 96, 255))
 
@@ -1743,14 +2384,14 @@ if __name__ == "__main__":
                 os._exit(0)
 
             pystray.Icon(
-                "Transcriber", _tray_img, "Transcriber",
+                "Vela Studio", _tray_img, "Vela Studio",
                 pystray.Menu(
-                    pystray.MenuItem("Abrir Transcriber", _tray_open, default=True),
+                    pystray.MenuItem("Abrir Vela Studio", _tray_open, default=True),
                     pystray.MenuItem("Salir", _tray_quit),
                 ),
             ).run()
         except ImportError:
             _flask_thread.join()
     else:
-        print("Transcriber running → http://localhost:5000")
+        print("Vela Studio running → http://localhost:5000")
         app.run(debug=False, host="0.0.0.0", port=5000)

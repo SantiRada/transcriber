@@ -1,0 +1,37 @@
+# ── Secrets & local runtime state ─────────────────────────────────────────
+.env
+settings.json
+
+# ── User data (created at runtime, lives next to app.py in dev mode) ──────
+projects/
+avatars/
+exports/
+
+# ── Build artifacts ────────────────────────────────────────────────────────
+build/
+dist/
+logo.ico
+*.spec
+
+# ── Stray/duplicate assets not referenced by source ────────────────────────
+images/
+
+# ── Landing page installer binary (too large for git, published separately) ─
+landing/download/*.exe
+
+# ── Python ──────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# ── Editor/OS ────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ── Claude Code local state ─────────────────────────────────────────────────
+.claude/scheduled_tasks.lock

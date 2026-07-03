@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 echo.
 echo ╔══════════════════════════════════════════╗
-echo ║        Transcriber — Build Script        ║
+echo ║        Vela Studio — Build Script        ║
 echo ╚══════════════════════════════════════════╝
 echo.
 
@@ -34,7 +34,7 @@ echo [2/5] Compilando con PyInstaller ^(esto puede tardar varios minutos^)...
 echo.
 
 pyinstaller ^
-  --name Transcriber ^
+  --name VelaStudio ^
   --noconsole ^
   --icon logo.ico ^
   --add-data "templates;templates" ^
@@ -52,6 +52,10 @@ pyinstaller ^
   --hidden-import sniffio ^
   --hidden-import certifi ^
   --exclude-module chatterbox ^
+  --exclude-module transformers ^
+  --exclude-module tensorflow ^
+  --exclude-module keras ^
+  --exclude-module tensorboard ^
   --exclude-module matplotlib ^
   --exclude-module IPython ^
   --exclude-module notebook ^
@@ -70,29 +74,29 @@ echo.
 echo [3/5] Buscando ffmpeg...
 if exist ffmpeg.exe (
     echo       Copiando ffmpeg.exe...
-    copy /Y ffmpeg.exe "dist\Transcriber\ffmpeg.exe" >nul
+    copy /Y ffmpeg.exe "dist\VelaStudio\ffmpeg.exe" >nul
 ) else (
     where ffmpeg >nul 2>&1
     if not errorlevel 1 (
         echo       Copiando ffmpeg desde PATH...
         for /f "delims=" %%i in ('where ffmpeg') do (
-            copy /Y "%%i" "dist\Transcriber\ffmpeg.exe" >nul
+            copy /Y "%%i" "dist\VelaStudio\ffmpeg.exe" >nul
             goto :ffmpeg_done
         )
     ) else (
         echo       [AVISO] ffmpeg.exe no encontrado — la transcripción necesita ffmpeg en PATH.
-        echo                Descárgalo de https://ffmpeg.org/download.html y ponlo en dist\Transcriber\
+        echo                Descárgalo de https://ffmpeg.org/download.html y ponlo en dist\VelaStudio\
     )
 )
 :ffmpeg_done
 
 if exist ffprobe.exe (
-    copy /Y ffprobe.exe "dist\Transcriber\ffprobe.exe" >nul
+    copy /Y ffprobe.exe "dist\VelaStudio\ffprobe.exe" >nul
 ) else (
     where ffprobe >nul 2>&1
     if not errorlevel 1 (
         for /f "delims=" %%i in ('where ffprobe') do (
-            copy /Y "%%i" "dist\Transcriber\ffprobe.exe" >nul
+            copy /Y "%%i" "dist\VelaStudio\ffprobe.exe" >nul
             goto :ffprobe_done
         )
     )
@@ -108,8 +112,8 @@ if exist logo.ico del logo.ico
 echo [5/5] Compilación completada.
 echo.
 echo ╔══════════════════════════════════════════╗
-echo ║  Ejecutable listo en: dist\Transcriber\  ║
-echo ║  Abre:  dist\Transcriber\Transcriber.exe ║
+echo ║  Ejecutable listo en: dist\VelaStudio\   ║
+echo ║  Abre:  dist\VelaStudio\VelaStudio.exe   ║
 echo ╚══════════════════════════════════════════╝
 echo.
 echo Nota: los modelos de Whisper se descargan al primer uso
